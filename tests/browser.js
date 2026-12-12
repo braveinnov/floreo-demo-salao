@@ -1,0 +1,62 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+export const pages = ['completo-aberta', 'completo-fechada', 'minimo-aberta', 'minimo-fechada'];
+export const cdnScript = 'https://cdn.braveinnov.com/brave-platform-ui-webcomponents/2.8.5/brave-booking.iife.js';
+const prefix = '/floreo-demo-salao/';
+const site = new URL('../site/', import.meta.url);
+const fileTypes = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  png: 'image/png',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+};
+
+export async function withBrowser(run) {
+  const server = createServer(async (request, response) => {
+    if (request.method !== 'GET' || !request.url.startsWith(prefix)) {
+      response.writeHead(404).end();
+      return;
+    }
+    const path = request.url.slice(prefix.length) || 'index.html';
+    if (!/^(?:(?:assets|demo)\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(path)) {
+      response.writeHead(404).end();
+      return;
+    }
+    try {
+      const data = await readFile(new URL(path, site));
+      response.writeHead(200, { 'Content-Type': fileTypes[path.split('.').at(-1)] }).end(data);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const channel = process.env.PLAYWRIGHT_CHANNEL;
+    const browser = await chromium.launch(channel ? { channel } : {});
+    try {
+      const baseURL = `http://127.0.0.1:${server.address().port}${prefix}`;
+      await run(browser, baseURL);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+export async function ready(page, variant) {
+  if (variant.endsWith('-aberta')) {
+    await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+  } else {
+    await page.locator('#demo-form input[name="name"]').waitFor();
+  }
+  await page.evaluate(() => document.fonts.ready);
+}

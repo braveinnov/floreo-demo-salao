@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { cdnScript, pages, ready, withBrowser } from './browser.js';
+
+const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
+const browserPhone = '11900000000';
+const captureDirectory = process.argv[2];
+if (captureDirectory) await mkdir(captureDirectory, { recursive: true });
+const cspExceptions = [
+  "style-src-attr 'unsafe-inline'", // The widget renders button width as an attribute.
+  'connect-src data:', // The widget loads an embedded SVG icon using fetch.
+];
+const expectedCsp = [
+  "default-src 'self'",
+  `script-src 'self' ${cdnScript}`,
+  ...cspExceptions,
+  "form-action 'none'",
+  "img-src 'self' data:",
+];
+
+function record(message, ...values) {
+  console.log(message, ...values);
+}
+
+async function verifyLinks(page) {
+  const current = new URL(page.url());
+  const links = await page.locator('a').evaluateAll((anchors) => anchors.map((anchor) => ({
+    href: anchor.getAttribute('href'),
+    resolved: anchor.href,
+    target: Boolean(document.getElementById(anchor.hash.slice(1))),
+  })));
+  assert(links.length > 0, 'Página sem links');
+  for (const { href, resolved, target } of links) {
+    assert(href && resolved, 'Link sem destino');
+    const url = new URL(resolved);
+    assert(url.origin === current.origin && url.pathname === current.pathname &&
+      url.search === current.search && target, `Link sai da página: ${resolved}`);
+    record('LINK', href, 'PASS');
+  }
+}
+
+async function verifyFullWidth(button) {
+  const size = await button.evaluate((element) => {
+    const control = element.shadowRoot.querySelector('wa-button');
+    return {
+      width: control.style.width,
+      difference: Math.abs(element.getBoundingClientRect().width - control.getBoundingClientRect().width),
+    };
+  });
+  assert.equal(size.width, '100%');
+  assert(size.difference < 1, 'O botão principal deve preencher a largura do componente.');
+}
+
+async function exerciseBooking(page, salon) {
+  const widget = page.locator('brave-booking');
+  const config = await widget.evaluate((element) => ({
+    apiBaseUrl: element.apiBaseUrl,
+    calendarId: element.calendarId,
+    formId: element.formId,
+    salonName: element.salonName,
+    privacyUrl: element.privacyUrl,
+    mock: typeof element.transport,
+    theme: getComputedStyle(element).getPropertyValue('--bui-button-bg-primary').trim().toLowerCase(),
+  }));
+  assert.deepEqual(config, {
+    apiBaseUrl: 'https://salao-demo.example.test',
+    calendarId: `demo-${salon}`,
+    formId: `demo-${salon}`,
+    salonName: salon === 'completo' ? 'Estúdio Maré Mansa' : 'Barbearia Navalha Mansa',
+    privacyUrl: '#tpl-privacy',
+    mock: 'function',
+    theme: salon === 'completo' ? '#763e54' : '#365344',
+  });
+  const script = page.locator(`script[src="${cdnScript}"]`);
+  assert.equal(await script.getAttribute('integrity'), 'sha256-KcBw4/7SuTAGaxdRLFgN7bUVsTrHPNEk1gi6Hck2Z6o=');
+  assert.equal(await script.getAttribute('crossorigin'), 'anonymous');
+  assert.equal(await script.getAttribute('defer'), '');
+
+  await verifyFullWidth(widget.locator('bui-button.primary'));
+  await widget.getByRole('radio').first().click();
+  await widget.getByRole('button', { name: 'Continuar' }).click();
+  const optIn = widget.locator('#whatsapp-messages');
+  const required = widget.locator('#lgpd');
+  assert.equal(await required.evaluate((element) => element.checked), false);
+  assert.equal(await optIn.evaluate((element) => element.checked), false);
+  assert.match(await required.textContent(), new RegExp(`Autorizo ${config.salonName} a usar meu nome e meu WhatsApp para cuidar deste agendamento\\.`));
+  assert.match(await optIn.textContent(), new RegExp(`Aceito receber mensagens de ${config.salonName} pelo WhatsApp sobre o meu horário\\.`));
+  assert.equal((await widget.locator('.consent-version').textContent()).trim(), 'versão 1 de 07/12/2026');
+  await verifyLinks(page);
+
+  await widget.getByRole('link', { name: 'Privacidade' }).click();
+  assert.equal(new URL(page.url()).hash, '#tpl-privacy', 'Privacidade deve abrir na mesma página');
+  await widget.locator('#name input').fill('Cliente Demonstração');
+  await widget.locator('#whatsapp input').fill(browserPhone);
+  const checkbox = required.getByRole('checkbox');
+  await checkbox.press('Space');
+  assert.equal(await checkbox.isChecked(), true);
+  await required.locator('wa-icon[name="check"] svg').waitFor({ state: 'visible' });
+  await verifyFullWidth(widget.locator('bui-button.primary'));
+  record('VISUAL', 'botões principais com largura total e ícone de confirmação da LGPD visível');
+  if (captureDirectory) {
+    const file = resolve(captureDirectory, `${salon}-lgpd-390.png`);
+    await widget.screenshot({ path: file, animations: 'disabled' });
+    record('CAPTURA', file);
+  }
+  await widget.getByRole('button', { name: 'Enviar pedido' }).click();
+  await widget.getByRole('heading', { name: 'Pedido recebido' }).waitFor();
+  record('AÇÃO', 'marcação simulada concluída');
+}
+
+async function exerciseForm(page) {
+  const form = page.locator('#demo-form');
+  const consent = form.getByRole('checkbox', { name: 'Quero receber novidades e promoções pelo WhatsApp' });
+  assert.equal(await consent.isChecked(), false);
+  await form.getByRole('textbox', { name: 'Nome' }).fill('Cliente Demonstração');
+  await form.getByRole('textbox', { name: 'WhatsApp' }).fill('(00) 90000-0000');
+  await form.getByRole('button', { name: 'Pedir horário' }).click();
+  await form.getByText('Demonstração: nada foi enviado', { exact: true }).waitFor();
+  record('AÇÃO', 'formulário simulado concluído');
+}
+
+await withBrowser(async (browser, baseURL) => {
+  let requests = 0;
+  let completed = 0;
+  const failures = [];
+  const base = new URL(baseURL);
+  for (const variant of pages) {
+    record('PÁGINA', variant);
+    const pageURL = `${baseURL}${variant}.html`;
+    const salon = variant.split('-')[0];
+    const open = variant.endsWith('-aberta');
+    const problems = [];
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 1040 },
+      serviceWorkers: 'block',
+    });
+    const reject = (message) => {
+      problems.push(message);
+      record('FALHA', message);
+    };
+    function permitted(request) {
+      const url = new URL(request.url());
+      if (request.method() !== 'GET') return false;
+      if (open && request.url() === cdnScript && request.resourceType() === 'script') return true;
+      if (open && url.protocol === 'data:' && request.resourceType() === 'fetch') return true;
+      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return false;
+      if (request.isNavigationRequest()) return request.url() === pageURL;
+      return ['stylesheet', 'script', 'image', 'font'].includes(request.resourceType());
+    }
+
+    await context.route('**/*', async (route) => {
+      if (permitted(route.request())) await route.continue();
+      else await route.abort();
+    });
+    await context.routeWebSocket(/.*/, (socket) => {
+      reject(`WebSocket inesperado: ${socket.url()}`);
+      socket.close();
+    });
+    context.on('request', (request) => {
+      requests++;
+      record('REQUISIÇÃO', request.method(), request.resourceType(), request.url());
+      if (!permitted(request)) reject(`Requisição fora da lista permitida: ${request.url()}`);
+    });
+    context.on('response', (response) => {
+      completed++;
+      record('RESPOSTA', response.status(), response.url());
+      if (!response.ok()) reject(`Resposta inesperada: ${response.status()} ${response.url()}`);
+    });
+    context.on('requestfailed', (request) => {
+      reject(`Requisição falhou: ${request.url()} ${request.failure()?.errorText}`);
+    });
+    await context.exposeBinding('recordCspViolation', (_, event) => {
+      reject(`CSP: ${event.directive} ${event.blocked} em ${event.document} (${event.source}:${event.line}:${event.column})`);
+    });
+    await context.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        void window.recordCspViolation({
+          directive: event.effectiveDirective,
+          blocked: event.blockedURI,
+          document: event.documentURI,
+          source: event.sourceFile,
+          line: event.lineNumber,
+          column: event.columnNumber,
+        });
+      });
+    });
+
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(5_000);
+      context.on('page', (extra) => reject(`Nova aba inesperada: ${extra.url()}`));
+      page.on('pageerror', (error) => reject(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') reject(`Console: ${message.text()}`);
+      });
+      page.on('framenavigated', (frame) => {
+        if (frame !== page.mainFrame() || frame.url().split('#')[0] !== pageURL) {
+          reject(`Navegação inesperada: ${frame.url()}`);
+        }
+      });
+      await page.goto(pageURL);
+      await ready(page, variant);
+      assert.equal(await page.locator('#demo').textContent(), banner);
+      assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
+      const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+      assert.deepEqual(policy.split(';').map((directive) => directive.trim()), expectedCsp);
+      record('CSP', policy);
+      for (const exception of cspExceptions) record('EXCEÇÃO CSP', exception);
+      await verifyLinks(page);
+      const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
+      if (salon === 'completo') {
+        assert.equal(await longService.count(), 1);
+        assert.equal(await longService.getAttribute('href'), '#demo');
+        const service = await longService.locator('..').locator('h3').textContent();
+        assert.equal(service, 'Progressiva');
+        record('TEXTO DA DEMO', `Olá! Vim pela sua página e quero combinar um horário de ${service}.`);
+      } else {
+        assert.equal(await longService.count(), 0);
+        assert.equal(await page.getByText('a partir de R$').count(), 0);
+      }
+      if (open) await exerciseBooking(page, salon);
+      else await exerciseForm(page);
+      await page.waitForLoadState('networkidle');
+    } catch (error) {
+      reject(error.stack ?? String(error));
+    } finally {
+      await context.close();
+    }
+    if (problems.length) failures.push(`${variant}: ${problems.length} falha(s)`);
+    else record('PASS', variant);
+  }
+  assert.equal(requests, completed, 'Cada requisição deve ter um resultado');
+  assert.deepEqual(failures, [], 'Todas as páginas devem passar na prova de rede');
+  record(`PASS 4 páginas | ${completed} requisições respondidas | 0 links saindo da página | 0 violações de CSP`);
+});

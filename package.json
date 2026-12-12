@@ -1,0 +1,17 @@
+{
+  "name": "floreo-demo-salao",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "scripts/build",
+    "test": "node --test tests/mock.test.js",
+    "test:network": "node tests/network.js",
+    "capture": "node tests/capture.js"
+  },
+  "dependencies": {
+    "parse5": "7.3.0"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

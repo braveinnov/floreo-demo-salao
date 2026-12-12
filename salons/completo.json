@@ -1,0 +1,90 @@
+{
+  "name": "Estúdio Maré Mansa",
+  "city": "Campinas — SP",
+  "whatsapp": "(00) 90000-0001",
+  "about": "Cabelo, unhas e sobrancelhas num estúdio pequeno e tranquilo. Atendimento com hora marcada, uma cliente por vez.",
+  "address": "Rua das Hortênsias, 210, sala 3 — Jardim Primavera",
+  "logo": "estudio-mare-mansa-logo.png",
+  "cover": "estudio-mare-mansa-capa.webp",
+  "socials": [
+    {
+      "network": "instagram",
+      "href": "https://instagram.example.test/estudiomaremansa.demo"
+    },
+    {
+      "network": "tiktok",
+      "href": "https://tiktok.example.test/@estudiomaremansa.demo"
+    },
+    {
+      "network": "facebook",
+      "href": "https://facebook.example.test/Estúdio Maré Mansa (demonstração)"
+    }
+  ],
+  "appointmentMinutes": 60,
+  "services": [
+    {
+      "id": "corte-feminino",
+      "name": "Corte feminino",
+      "durationMinutes": 60,
+      "priceFromCents": 9000
+    },
+    {
+      "id": "escova",
+      "name": "Escova",
+      "durationMinutes": 45,
+      "priceFromCents": 6000
+    },
+    {
+      "id": "hidratacao",
+      "name": "Hidratação",
+      "durationMinutes": 45,
+      "priceFromCents": 8000
+    },
+    {
+      "id": "manicure-pedicure",
+      "name": "Manicure e pedicure",
+      "durationMinutes": 60,
+      "priceFromCents": 7000
+    },
+    {
+      "id": "design-sobrancelha",
+      "name": "Design de sobrancelha",
+      "durationMinutes": 30,
+      "priceFromCents": 4500
+    },
+    {
+      "id": "progressiva",
+      "name": "Progressiva",
+      "durationMinutes": 180,
+      "priceFromCents": 28000
+    }
+  ],
+  "hours": [
+    {
+      "label": "Terça a sexta, das 9h às 18h",
+      "days": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "start": 9,
+      "end": 18
+    },
+    {
+      "label": "Sábado, das 8h às 14h",
+      "days": [
+        6
+      ],
+      "start": 8,
+      "end": 14
+    },
+    {
+      "label": "Domingo e segunda, fechado",
+      "days": [
+        0,
+        1
+      ]
+    }
+  ]
+}
