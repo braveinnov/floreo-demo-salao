@@ -34,7 +34,7 @@ test('a definição usa os dois consentimentos da agenda 2.8.5', async () => {
 });
 
 test('horários respeitam antecedência, o expediente, os três blocos e a janela', async () => {
-  const now = new Date('2026-12-12T12:15:00Z'); // Sábado, 9h15 em São Paulo.
+  const now = new Date('2026-12-12T11:00:00Z'); // Sábado, 8h em São Paulo.
   const transport = createMockBookingTransport(config, now);
   const blocks = ['2026-12-12', '2027-01-12', '2027-02-12'];
   const results = await Promise.all(blocks.map(async (from) => {
@@ -47,7 +47,7 @@ test('horários respeitam antecedência, o expediente, os três blocos e a janel
     assert(times.length > 0);
     return times;
   }));
-  assert.deepEqual(results[0][0], { startsAt: '2026-12-12T14:00:00.000Z', endsAt: '2026-12-12T15:00:00.000Z' });
+  assert.deepEqual(results[0][0], { startsAt: '2026-12-12T15:00:00.000Z', endsAt: '2026-12-12T16:00:00.000Z' });
   const times = results.flat();
   assert.equal(new Set(times.map(({ startsAt }) => startsAt)).size, times.length);
   for (const [index, block] of results.entries()) {

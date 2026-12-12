@@ -17,6 +17,7 @@ const expectedCsp = [
   ...cspExceptions,
   "form-action 'none'",
   "img-src 'self' data:",
+  "base-uri 'none'",
 ];
 
 function record(message, ...values) {
