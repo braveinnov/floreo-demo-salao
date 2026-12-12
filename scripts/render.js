@@ -8,8 +8,9 @@ const csp = [
   "style-src-attr 'unsafe-inline'",
   'connect-src data:',
   "form-action 'none'",
-  "img-src 'self' data:",
+  "img-src 'self'",
   "base-uri 'none'",
+  "object-src 'none'",
 ].join('; ');
 const bundle = `<script defer src="${widgetScript}" integrity="sha256-KcBw4/7SuTAGaxdRLFgN7bUVsTrHPNEk1gi6Hck2Z6o=" crossorigin="anonymous"></script>`;
 const networkLabels = new Map([

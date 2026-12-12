@@ -16,8 +16,9 @@ const expectedCsp = [
   `script-src 'self' ${cdnScript}`,
   ...cspExceptions,
   "form-action 'none'",
-  "img-src 'self' data:",
+  "img-src 'self'",
   "base-uri 'none'",
+  "object-src 'none'",
 ];
 
 function record(message, ...values) {
