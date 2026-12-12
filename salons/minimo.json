@@ -1,0 +1,28 @@
+{
+  "name": "Barbearia Navalha Mansa",
+  "city": "Belo Horizonte — MG",
+  "whatsapp": "(00) 90000-0002",
+  "appointmentMinutes": 30,
+  "services": [
+    {
+      "id": "corte-masculino",
+      "name": "Corte masculino",
+      "durationMinutes": 30
+    }
+  ],
+  "hours": [
+    {
+      "label": "Segunda a sábado, das 9h às 19h",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 9,
+      "end": 19
+    }
+  ]
+}

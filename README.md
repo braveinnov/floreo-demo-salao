@@ -22,3 +22,33 @@ Demonstração pública da página de agendamento de um salão no Floreo, com do
 ## Estado
 
 Em construção: o código e a publicação chegam por pull request, com revisão.
+
+## Gerar e testar
+
+Use Node.js 22. Rode `npm ci --ignore-scripts --no-audit --no-fund` e `scripts/build`. Abra `site/index.html` a partir de um servidor estático. A agenda usa o bundle público 2.8.5 com integridade verificada pelo navegador e responde pelo mock. O formulário é gerado do `form.json` fixado e o envio recebe uma resposta em memória. Os links de contato, rotas e redes voltam à faixa da demo.
+
+```sh
+npm test
+npx --no-install playwright install chromium
+npm run test:network
+npm run capture -- /caminho/das/capturas
+```
+
+O teste serve a demo em uma origem isolada da própria máquina, sob o mesmo prefixo do Pages. Ele percorre as quatro páginas, verifica links e violações de CSP, conclui os dois fluxos em memória e registra o resultado de cada requisição. O workflow de prova de rede usa disparo manual. A política permite atributos de estilo usados nos botões do widget e a leitura de seu ícone SVG embutido por `data:`. O teste confere as duas diretivas, a URL exata do bundle e a integridade configurada.
+
+## Atualizar o pino
+
+1. Escolha um commit de `braveinnov/floreo-modelos` e anote o SHA completo.
+2. Baixe os dois arquivos públicos desse SHA e calcule seus hashes.
+
+   ```sh
+   sha='<SHA completo>'
+   for path in classico/page.html classico/form.json; do
+     printf '%s ' "$path"
+     (set -o pipefail; curl -fsS "https://raw.githubusercontent.com/braveinnov/floreo-modelos/$sha/$path" | shasum -a 256) || exit 1
+   done
+   ```
+
+3. Atualize `sha` e os dois hashes em `modelo.lock`. Rode `scripts/build` e a prova de rede. O build valida os bytes antes de gerar o site. Após o merge do modelo, refaça o pino para o commit mesclado.
+
+O tema, a fonte Sen e sua licença acompanham a demo. A capa foi gerada no Pencil e o monograma foi desenhado para o salão fictício.

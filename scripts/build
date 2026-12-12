@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { indexPage, salonPage, validateSalon } from './render.js';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFile(new URL(path, root), 'utf8');
+const site = new URL('site/', root);
+const modelRepo = 'braveinnov/floreo-modelos';
+const modelPaths = ['classico/page.html', 'classico/form.json'];
+
+async function readModel() {
+  const { repo, sha, files } = JSON.parse(await read('modelo.lock'));
+  if (repo !== modelRepo || !/^[a-f0-9]{40}$/.test(sha) || Object.keys(files).length !== modelPaths.length) {
+    throw new Error('Repositório, revisão ou lista de arquivos inválidos em modelo.lock.');
+  }
+  console.log(`Modelo: ${repo}@${sha}`);
+  return Promise.all(modelPaths.map(async (path) => {
+    if (!/^[a-f0-9]{64}$/.test(files[path])) throw new Error(`sha256 inválido para ${path}.`);
+    const response = await fetch(`https://raw.githubusercontent.com/${repo}/${sha}/${path}`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    if (sha256 !== files[path]) throw new Error(`${path}: sha256 divergente (${sha256}).`);
+    console.log(`sha256 conferido: ${path} ${sha256}`);
+    return bytes.toString('utf8');
+  }));
+}
+
+async function build() {
+  const [model, formJson] = await readModel();
+  const form = JSON.parse(formJson);
+  const salons = await Promise.all(['completo', 'minimo'].map(async (slug) => {
+    const salon = { slug, ...JSON.parse(await read(`salons/${slug}.json`)) };
+    validateSalon(salon);
+    return salon;
+  }));
+
+  const output = await mkdtemp(fileURLToPath(new URL('.site-', root)));
+  try {
+    await cp(new URL('demo/assets/', root), `${output}/assets`, { recursive: true });
+    await mkdir(`${output}/demo`);
+    for (const file of ['booking.js', 'mock.js', 'form.js']) {
+      await cp(new URL(`demo/${file}`, root), `${output}/demo/${file}`);
+    }
+    for (const salon of salons) {
+      for (const state of ['aberta', 'fechada']) {
+        const file = `${salon.slug}-${state}.html`;
+        await writeFile(`${output}/${file}`, salonPage(model, form, salon, state));
+        console.log(`Gerado: site/${file}`);
+      }
+    }
+    await writeFile(`${output}/index.html`, indexPage(salons));
+    console.log('Gerado: site/index.html');
+    await rm(site, { recursive: true, force: true });
+    await rename(output, site);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
+}
+
+try {
+  await build();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

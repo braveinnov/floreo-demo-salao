@@ -1,0 +1,224 @@
+import { defaultTreeAdapter as tree, parseFragment, serialize } from 'parse5';
+
+const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
+const widgetScript = 'https://cdn.braveinnov.com/brave-platform-ui-webcomponents/2.8.5/brave-booking.iife.js';
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' ${widgetScript}`,
+  "style-src-attr 'unsafe-inline'",
+  'connect-src data:',
+  "form-action 'none'",
+  "img-src 'self'",
+  "base-uri 'none'",
+  "object-src 'none'",
+].join('; ');
+const bundle = `<script defer src="${widgetScript}" integrity="sha256-KcBw4/7SuTAGaxdRLFgN7bUVsTrHPNEk1gi6Hck2Z6o=" crossorigin="anonymous"></script>`;
+const networkLabels = new Map([
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['tiktok', 'TikTok'],
+  ['site', 'Site'],
+]);
+const integerBetween = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+
+export function validateSalon(salon) {
+  if (!salon.name || !salon.city || !/^\(00\) 9\d{4}-\d{4}$/.test(salon.whatsapp)) {
+    throw new Error(`${salon.slug}: nome, cidade e WhatsApp fictício são obrigatórios.`);
+  }
+  const services = salon.services;
+  if (!Array.isArray(services) || services.length < 1 || services.length > 30 ||
+      new Set(services.map(({ id }) => id)).size !== services.length ||
+      services.some(({ id, name, durationMinutes, priceFromCents }) =>
+        typeof id !== 'string' || !id.trim() ||
+        typeof name !== 'string' || !name.trim() || [...name].length > 80 ||
+        !integerBetween(durationMinutes, 5, 600) ||
+        (priceFromCents !== undefined && !integerBetween(priceFromCents, 0, 10_000_000)))) {
+    throw new Error(`${salon.slug}: lista de serviços inválida.`);
+  }
+  if (!integerBetween(salon.appointmentMinutes, 5, 600) || !salon.hours?.some(({ start }) => start !== undefined)) {
+    throw new Error(`${salon.slug}: duração ou expediente da agenda inválido.`);
+  }
+  if (salon.socials?.some(({ network, href }) => !networkLabels.has(network) || new URL(href).protocol !== 'https:')) {
+    throw new Error(`${salon.slug}: rede social inválida.`);
+  }
+}
+
+const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const attr = (node, name) => node.attrs?.find((entry) => entry.name === name)?.value;
+const setAttr = (node, name, value) => {
+  node.attrs = node.attrs.filter((entry) => entry.name !== name);
+  node.attrs.push({ name, value });
+};
+
+function appendMarkup(node, markup) {
+  for (const child of [...parseFragment(markup).childNodes]) {
+    tree.appendChild(node, child);
+  }
+}
+
+function duration(minutes) {
+  if (minutes < 60) return `${minutes} min`;
+  const remainder = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${remainder ? ` ${remainder}` : ''}`;
+}
+
+function price(cents) {
+  const amount = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+  return `a partir de R$ ${amount}`;
+}
+
+function serviceList(salon, open) {
+  return salon.services.map(({ id, name, durationMinutes, priceFromCents }) => {
+    const long = durationMinutes > salon.appointmentMinutes;
+    const details = [duration(durationMinutes)];
+    if (priceFromCents !== undefined) details.push(price(priceFromCents));
+    const label = long ? 'Combinar pelo WhatsApp' : open ? 'Ver horários' : 'Pedir horário';
+    const href = long ? '#demo' : open ? '#tpl-calendar' : '#demo-form';
+    return `<li class="salon-service" data-service="${escape(id)}">
+      <h3>${escape(name)}</h3>
+      <p>${escape(details.join(' · '))}</p>
+      <a class="salon-link" href="${href}">${label}</a>
+    </li>`;
+  }).join('');
+}
+
+function renderForm({ fields }) {
+  const controls = fields.map(({ id, type, required, label }) => {
+    const name = escape(id);
+    const inputType = { text: 'text', phone: 'tel', consent: 'checkbox' }[type];
+    if (!inputType) throw new Error(`Tipo de campo desconhecido no formulário: ${type}`);
+    const autocomplete = type === 'phone' ? 'tel' : id === 'name' ? 'name' : 'off';
+    const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${required ? ' required' : ''}>`;
+    return type === 'consent'
+      ? `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`
+      : `<label class="demo-form__field"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+  }).join('');
+  return `<form class="demo-form" id="demo-form" action="./demo/pedido" method="post">
+    <div class="demo-form__fields">${controls}</div>
+    <button class="salon-button" type="submit">Pedir horário</button>
+    <p class="demo-form__status" role="status"></p>
+  </form>`;
+}
+
+function fillModel(model, form, salon, open) {
+  const fragment = parseFragment(model);
+  const slots = {
+    'business-name': salon.name,
+    'business-city': salon.city,
+    'business-cover': salon.cover,
+    'business-logo': salon.logo,
+    'business-about': salon.about,
+    'business-address': salon.address,
+    'business-directions': salon.address,
+    'business-hours': salon.hours?.map(({ label }) => label).join('\n'),
+    'business-whatsapp': salon.whatsapp,
+    'business-socials': salon.socials?.length && salon.socials,
+    'business-services': salon.services.length && salon.services,
+  };
+  const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
+
+  function fill(node) {
+    const condition = attr(node, 'data-brave-if');
+    if (condition) {
+      if (!Object.hasOwn(conditions, condition)) throw new Error(`Condição desconhecida: ${condition}`);
+      if (!conditions[condition]) {
+        tree.detachNode(node);
+        return;
+      }
+    }
+
+    const slot = attr(node, 'data-brave-slot');
+    if (slot) {
+      if (!Object.hasOwn(slots, slot) || !slots[slot]) throw new Error(`Slot desconhecido ou sem valor: ${slot}`);
+      if (node.childNodes?.length) throw new Error(`O slot ${slot} deve começar vazio.`);
+      const value = slots[slot];
+      if (node.tagName === 'img') {
+        if (!/^[a-z0-9-]+\.(?:webp|png)$/.test(value)) throw new Error(`Imagem inválida: ${value}`);
+        setAttr(node, 'src', `./assets/${value}`);
+        setAttr(node, 'alt', slot === 'business-cover' ? 'Interior ilustrativo do Estúdio Maré Mansa' : '');
+      } else if (node.tagName === 'a') {
+        setAttr(node, 'href', '#demo');
+        tree.insertText(node, attr(node, 'aria-label'));
+      } else if (slot === 'business-services') {
+        appendMarkup(node, serviceList(salon, open));
+      } else if (slot === 'business-socials') {
+        appendMarkup(node, value.map(({ network }) => `<li><a class="salon-link" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
+      } else {
+        tree.insertText(node, value);
+      }
+      return;
+    }
+
+    if (attr(node, 'data-brave-form') !== undefined) {
+      appendMarkup(node, renderForm(form));
+      return;
+    }
+    if (attr(node, 'data-brave-booking') !== undefined) {
+      setAttr(node, 'data-demo-booking', JSON.stringify({
+        salonName: salon.name,
+        calendarId: `demo-${salon.slug}`,
+        formId: `demo-${salon.slug}`,
+        appointmentMinutes: salon.appointmentMinutes,
+        hours: salon.hours.map(({ days, start, end }) => ({ days, start, end })),
+      }));
+    }
+    for (const child of [...(node.childNodes ?? [])]) fill(child);
+  }
+
+  fill(fragment);
+  return serialize(fragment);
+}
+
+function document({ title, theme = 'minimo', body, scripts = '' }) {
+  return `<!doctype html>
+<html lang="pt-BR" data-salao="${escape(theme)}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
+  <meta name="robots" content="noindex">
+  <title>${escape(title)}</title>
+  <link rel="stylesheet" href="./assets/tema-salao.css">
+  <link rel="stylesheet" href="./assets/pagina.css">
+  ${scripts}
+</head>
+<body>
+  <p class="demo-banner" id="demo">${banner}</p>
+  ${body}
+</body>
+</html>
+`;
+}
+
+export function salonPage(model, form, salon, state) {
+  const open = state === 'aberta';
+  return document({
+    title: salon.name,
+    theme: salon.slug,
+    body: fillModel(model, form, salon, open),
+    scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
+      : '<script type="module" src="./demo/form.js"></script>',
+  });
+}
+
+export function indexPage(salons) {
+  const rows = salons.map(({ slug, name }) => `
+    <section class="demo-index__salon">
+      <h2>${escape(name)}</h2>
+      <a class="salon-button" href="./${slug}-aberta.html">Agenda aberta</a>
+      <a class="salon-button salon-button--outline" href="./${slug}-fechada.html">Agenda fechada</a>
+    </section>`).join('');
+  return document({
+    title: 'Demo de agendamento',
+    body: `<main class="salon-shell demo-index">
+      <h1>Demo de agendamento</h1>
+      <p>Escolha um salão e um estado da agenda. A capa e o logotipo são ilustrativos. As fotos de cada salão dependem do armazenamento.</p>
+      ${rows}
+    </main>`,
+  });
+}
