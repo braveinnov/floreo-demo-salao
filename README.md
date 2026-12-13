@@ -31,7 +31,7 @@ Use Node.js 22. Rode `npm ci --ignore-scripts --no-audit --no-fund` e `scripts/b
 npm test
 npx --no-install playwright install chromium
 npm run test:network
-npm run capture -- /caminho/das/capturas
+PLAYWRIGHT_CHANNEL=chrome npm run capture -- /caminho/das/capturas refinamento
 ```
 
 O teste serve a demo em uma origem isolada da própria máquina, sob o mesmo prefixo do Pages. Ele percorre as oito páginas, verifica links e violações de CSP, conclui os dois fluxos em memória e registra o resultado de cada requisição. O workflow de prova de rede usa disparo manual. A política permite atributos de estilo usados nos botões do widget e a leitura de seu ícone SVG embutido por `data:`. O teste confere as duas diretivas, a URL exata do bundle, a integridade configurada e o carregamento das fontes locais de cada direção.

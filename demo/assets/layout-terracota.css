@@ -1,39 +1,30 @@
 [data-direcao="terracota"] {
-  --salon-heading-size: clamp(2.125rem, calc(1.6rem + 3vw), 4.25rem);
-}
-
-[data-direcao="terracota"] .salon-button {
-  border-radius: .6rem;
-}
-
-[data-direcao="terracota"] .salon-hero__content h1 {
-  max-width: 17ch;
-  text-wrap: balance;
+  --salon-surface: #FFFAF2;
+  --salon-line: #E1D3C4;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
   position: relative;
   isolation: isolate;
   display: flex;
-  width: 100%;
-  min-height: clamp(31rem, calc(100svh - 9rem - var(--salon-mobile-nav)), 44rem);
-  margin-block-start: 0;
-  overflow: hidden;
-  color: var(--salon-theme-hero-surface);
-  background: var(--salon-ink);
+  align-items: end;
+  min-block-size: clamp(24rem, calc(18.6rem + 27vw), 42rem);
+  background: #281915;
+  color: #FFFAF2;
 }
 
 [data-direcao="terracota"] .salon-hero__media {
   position: absolute;
-  inset: 0;
   z-index: -2;
+  inset: 0;
 }
 
 [data-direcao="terracota"] .salon-hero__cover {
-  height: 100%;
-  max-height: none;
-  border-radius: 0;
-  object-position: center;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 52% 50%;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
@@ -45,99 +36,52 @@
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  width: min(calc(100% - 2 * var(--salon-gutter)), var(--salon-width));
-  margin-inline: auto;
-  padding-block: clamp(1.5rem, 3.15vw, 2.5rem) clamp(4rem, 7vw, 6rem);
+  padding-block: var(--salon-title-space) clamp(1.5rem, calc(1rem + 2.5vw), 4rem);
 }
 
-[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__logo {
-  margin-block-end: 1rem;
-}
-
-[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) h1 {
-  max-width: min(100%, 14ch);
-  font-size: clamp(2.8rem, calc(2.2rem + 3.75vw), 5.5rem);
-  text-wrap: initial;
-}
-
-[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city {
-  color: inherit;
-}
-
-[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city::before {
-  color: inherit;
-}
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city { color: inherit; }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button {
-  border-color: var(--salon-theme-hero-surface);
-  color: var(--salon-accent);
-  background: var(--salon-theme-hero-surface);
+  border-color: #FFFAF2;
+  background: #FFFAF2;
+  color: #763E54;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:is(:hover, :active) {
-  background: var(--salon-theme-hero-shape);
+  border-color: #F4E5D4;
+  background: #F4E5D4;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:focus-visible {
-  outline-color: var(--salon-theme-hero-surface);
-}
-
-[data-direcao="terracota"] .salon-hero:not(:has(.salon-hero__cover)) {
-  padding-inline: clamp(1.25rem, 3vw, 2.5rem);
-  border-radius: .75rem;
-  background: var(--salon-theme-hero-surface);
-}
-
-[data-direcao="terracota"] .salon-service {
-  border-width: 1px 0 0;
-  border-radius: .7rem;
-}
-
-[data-direcao="terracota"] .salon-service h3 {
-  font: 400 clamp(1.1rem, calc(.95rem + .85vw), 1.625rem)/1.15 var(--salon-display);
-}
-
-[data-direcao="terracota"] .salon-footer {
-  border-top: 1px solid var(--salon-line);
-  background: var(--salon-paper);
+  box-shadow: 0 0 0 2px #FFFAF2;
+  outline-color: #763E54;
 }
 
 .salon-about__photo {
   display: block;
-  width: min(100%, 26rem);
-  height: auto;
-  margin-block-start: 1rem;
-  border-radius: .75rem;
+  inline-size: min(100%, 380px);
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+  margin-block-start: var(--salon-content-space);
+  border-radius: 12px;
+  object-fit: cover;
 }
 
-@media (min-width: 720px) {
-  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
-    align-items: stretch;
-    min-height: clamp(34rem, calc(100svh - 7rem), 46rem);
-  }
-
+@media (min-width: 768px) {
   [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
     background: linear-gradient(90deg, rgb(38 25 21 / 91%) 0%, rgb(38 25 21 / 82%) 40%, rgb(38 25 21 / 72%) 54%, rgb(38 25 21 / 24%) 72%, rgb(38 25 21 / 13%) 100%);
   }
 
-  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
-    width: min(calc(100% - clamp(5rem, 12vw, 9.5rem)), var(--salon-width));
-  }
-
   [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(40%, 380px));
     grid-template-areas: "title photo" "copy photo";
-    align-content: center;
+    grid-template-rows: auto 1fr;
     align-items: start;
-    column-gap: 2.25rem;
+    column-gap: var(--salon-content-space);
   }
 
-  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) h2 { grid-area: title; align-self: end; }
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) h2 { grid-area: title; }
   [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) p { grid-area: copy; }
   [data-direcao="terracota"] .salon-about__photo { grid-area: photo; margin-block-start: 0; }
 }

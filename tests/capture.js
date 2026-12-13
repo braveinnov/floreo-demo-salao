@@ -6,6 +6,7 @@ import { decodePagePhotos, directions, pages, ready, withBrowser } from './brows
 const [output, selected] = process.argv.slice(2);
 const review = selected === 'revisao';
 const responsive = selected === 'responsivo';
+const refinement = selected === 'refinamento';
 const responsiveWidths = [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920];
 const variants = review || responsive
   ? pages.filter((variant) => responsive
@@ -64,22 +65,31 @@ async function captureOverview(context, page, variant, width, mobile) {
 async function verifyResponsive(page, width, variant, state) {
   const result = await page.evaluate(() => {
     const root = document.documentElement;
-    const brand = document.querySelector('.salon-topbar__brand');
+    const brand = document.querySelector('.salon-topbar__brand span');
     const navigation = document.querySelector('.salon-topbar__nav');
+    const menu = document.querySelector('.salon-topbar__menu');
+    const header = document.querySelector('.salon-topbar__inner');
+    const cta = document.querySelector('.salon-topbar__cta');
     return {
       scrollWidth: root.scrollWidth,
       clientWidth: root.clientWidth,
       brandOverflow: brand.scrollWidth > brand.clientWidth,
-      navigationBelowBrand: navigation.getBoundingClientRect().top >= brand.getBoundingClientRect().bottom,
+      desktopNav: navigation.getClientRects().length > 0,
+      compactNav: menu.getClientRects().length > 0,
+      headerHeight: header.getBoundingClientRect().height,
+      ctaVisible: cta.getClientRects().length > 0,
     };
   });
   assert(result.scrollWidth <= result.clientWidth, `${variant}: ${result.scrollWidth} > ${result.clientWidth} a ${width} px`);
-  if (width >= 600 && width <= 1024) {
-    assert.equal(result.brandOverflow, false, 'O nome precisa caber inteiro no cabeçalho.');
-    assert(result.navigationBelowBrand, 'A navegação precisa ficar abaixo do nome na faixa intermediária.');
-  }
+  const enlarged = state === 'texto a 200%';
+  const wideHeader = width >= 1024 && (!enlarged || width >= 1824);
+  assert.equal(result.desktopNav, wideHeader);
+  assert.equal(result.compactNav, !wideHeader);
+  assert.equal(result.ctaVisible, width >= 600);
+  assert(result.headerHeight >= (wideHeader ? 68 : width >= 600 ? 64 : 56));
+  if (!enlarged) assert.equal(result.brandOverflow, false, 'O nome precisa caber inteiro no cabeçalho.');
 
-  const broken = await page.locator('.salon-button, .salon-service__action, .salon-booking__summary a, bui-button, button').evaluateAll((buttons) =>
+  const broken = await page.locator('.salon-button, .salon-service__action, .salon-booking__summary a, summary, bui-button, button').evaluateAll((buttons, enlarged) =>
     buttons.filter((button) => {
       if (!button.getClientRects().length || getComputedStyle(button).visibility === 'hidden') return false;
       const bounds = button.getBoundingClientRect();
@@ -94,19 +104,21 @@ async function verifyResponsive(page, width, variant, state) {
         range.setEnd(node, start + text.length);
         rects.push(...range.getClientRects());
       }
-      return new Set(rects.map((rect) => Math.round(rect.top))).size > 1 ||
+      const allowLinkReflow = enlarged && button.matches('.salon-service__action[href="#demo"]');
+      return (!allowLinkReflow && new Set(rects.map((rect) => Math.round(rect.top))).size > 1) ||
         rects.some((rect) => rect.left < bounds.left - 1 || rect.right > bounds.right + 1);
-    }).map((button) => button.textContent.trim()));
+    }).map((button) => button.textContent.trim()), enlarged);
   assert.deepEqual(broken, [], `${variant} a ${width} px: botão com quebra ou recorte`);
   console.log(`PASS responsivo ${width} px ${variant} • ${state} • ${result.scrollWidth} <= ${result.clientWidth} • botões em uma linha`);
 }
 
 await withBrowser(async (browser, baseURL) => {
+  if (refinement) return captureRefinement(browser, baseURL);
   const sizes = responsive
-    ? [...responsiveWidths, 600, 720].sort((a, b) => a - b).map((width) => [width, width < 720 ? 844 : 960])
+    ? [...responsiveWidths, 600, 720].sort((a, b) => a - b).map((width) => [width, width < 600 ? 844 : 960])
     : selected ? [[390, 844]] : [[390, 844], [1280, 960], [360, 800]];
   for (const [width, height] of sizes) {
-    const context = await browser.newContext({ viewport: { width, height } });
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
     try {
       const page = await context.newPage();
       await page.goto(baseURL);
@@ -127,7 +139,7 @@ await withBrowser(async (browser, baseURL) => {
           return { pageWidth: document.documentElement.scrollWidth, mobile: getComputedStyle(bar).display !== 'none', actions };
         });
         assert.equal(layout.pageWidth, width, `${variant} has horizontal overflow at ${width}px`);
-        assert.equal(layout.mobile, width < 720);
+        assert.equal(layout.mobile, width < 600);
         if (layout.mobile) {
           const [first, second] = layout.actions;
           assert.equal(first.label, variant.endsWith('-aberta') ? 'Agendar horário' : 'Pedir horário');
@@ -156,6 +168,7 @@ await withBrowser(async (browser, baseURL) => {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+    reducedMotion: 'reduce',
   });
   try {
     const page = await context.newPage();
@@ -210,3 +223,262 @@ await withBrowser(async (browser, baseURL) => {
     await context.close();
   }
 });
+
+async function verifyLayout(page, variant, width) {
+  const layout = await page.evaluate(() => {
+    const metrics = (selector) => {
+      const element = document.querySelector(selector);
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, height: box.height, columns: style.gridTemplateColumns.split(' ').length };
+    };
+    return {
+      shell: metrics('.salon-main'),
+      header: metrics('.salon-topbar__inner'),
+      hero: metrics('.salon-hero'),
+      identity: metrics('.salon-hero__content'),
+      services: metrics('.salon-services'),
+      location: metrics('.salon-location'),
+      cover: document.querySelector('.salon-hero__cover') ? metrics('.salon-hero__media') : null,
+      mobileBar: !!document.querySelector('.salon-mobile-bar').getClientRects().length,
+      h2Size: parseFloat(getComputedStyle(document.querySelector('main h2')).fontSize),
+    };
+  });
+  assert.equal(layout.mobileBar, width < 600);
+  assert(Math.abs(layout.header.left - layout.shell.left) < .1);
+  assert(layout.shell.right - layout.shell.left <= 1200);
+  assert(Math.abs(layout.identity.left - layout.shell.left) < .1);
+  assert.equal(layout.services.columns, variant.includes('-minimo-') || width < 600 ? 1 : width < 1024 ? 2 : 3);
+  assert.equal(layout.location.columns, width < 600 ? 1 : 2);
+  if (width === 1024) assert(Math.abs(layout.h2Size - 33.92) < .03);
+  if (layout.cover && variant.startsWith('terracota')) {
+    assert.equal(layout.hero.left, 0);
+    assert(layout.hero.height >= Math.min(672, Math.max(384, 297.6 + .27 * width)) - 1);
+  } else if (layout.cover) {
+    assert(layout.cover.right <= layout.shell.right + .5);
+    if (width < 768) assert(Math.abs(layout.cover.left - layout.identity.left) < .1);
+    else assert(layout.cover.left > layout.identity.left);
+  }
+}
+
+async function captureBooking(page, variant, width) {
+  const action = page.getByRole('link', { name: 'Ver horários — Escova' });
+  const calendar = page.locator('#tpl-calendar');
+  const single = variant.includes('-minimo-');
+  if (single) {
+    await calendar.waitFor();
+    assert.equal(await page.getByRole('link', { name: /Ver horários|Trocar serviço/ }).count(), 0);
+    assert.equal(await page.locator('.salon-booking__choice').textContent(), 'Corte masculino');
+  } else {
+    assert(await calendar.isHidden());
+    await action.click();
+    assert.equal(await page.locator('.salon-booking__choice:target').textContent(), 'Escova');
+  }
+  await calendar.locator('bui-radio').first().waitFor({ timeout: 15_000 });
+  await page.locator('.salon-booking__summary').evaluate((summary) => summary.scrollIntoView({ block: 'start' }));
+  await verifyResponsive(page, width, variant, single ? 'agenda direta' : 'agenda revelada');
+  await capture(page, `${variant}-agenda-${width}.png`);
+}
+
+async function captureForm(page, variant, width) {
+  assert.equal(await page.locator('.salon-services a').count(), 0);
+  const entry = page.locator('#tpl-booking > a[href="#tpl-request"]');
+  assert.equal(await entry.count(), 1);
+  await entry.click();
+  assert.equal(new URL(page.url()).hash, '#tpl-request');
+  const form = page.locator('#demo-form');
+  const help = page.locator('#demo-form-service-help');
+  assert.equal(await help.textContent(), 'Escreva o serviço. Por exemplo: corte e escova.');
+  const submit = page.getByRole('button', { name: 'Enviar pedido' });
+  await form.locator('input[type="checkbox"]').focus();
+  await page.keyboard.press('Tab');
+  assert(await submit.evaluate((button) => document.activeElement === button));
+  if (width < 600) await assertAboveBar(submit);
+  await verifyResponsive(page, width, variant, 'formulário, envio focado');
+  const heading = page.getByRole('heading', { name: 'Peça seu horário' });
+  await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  if (width < 600) await assertAboveBar(submit);
+  await capture(page, `${variant}-formulario-${width}.png`);
+}
+
+async function verifyKeyboard(page, baseURL, direction) {
+  await page.goto(`${baseURL}${direction}-completo-aberta.html`);
+  await ready(page, `${direction}-completo-aberta`);
+  const summary = page.locator('.salon-topbar__menu summary');
+  const menu = page.locator('.salon-topbar__menu');
+  const menuLink = menu.getByRole('link', { name: 'Serviços', exact: true });
+  await page.keyboard.press('Tab');
+  assert(await page.locator('.salon-topbar__brand').evaluate((link) => document.activeElement === link));
+  await page.keyboard.press('Tab');
+  assert(await summary.evaluate((element) => document.activeElement === element));
+  await page.keyboard.press('Space');
+  assert.equal(await menu.getAttribute('open'), '');
+  await page.keyboard.press('Enter');
+  assert.equal(await menu.getAttribute('open'), null);
+  await page.keyboard.press('Space');
+  const openPanel = await menu.locator('nav').evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return { left: box.left, right: box.right, width: box.width };
+  });
+  assert(openPanel.left >= 0 && openPanel.right <= 375 && openPanel.width === 288);
+  await capture(page, `${direction}-menu-teclado-375.png`);
+  await page.keyboard.press('Tab');
+  assert(await menuLink.evaluate((link) => document.activeElement === link));
+  await page.keyboard.press('Enter');
+  assert.equal(new URL(page.url()).hash, '#tpl-booking');
+  assert.equal(await page.locator(':target').evaluate((section) => document.activeElement === section), true);
+  const servicesTitle = page.getByRole('heading', { name: 'Serviços', exact: true });
+  await assertAboveBar(servicesTitle);
+  assert.equal(await servicesTitle.evaluate((title) => getComputedStyle(title).outlineWidth), '2px');
+  assert(await page.locator('#tpl-calendar').isHidden());
+
+  await page.keyboard.press('Tab');
+  const keyboardAction = page.locator('.salon-service__action:focus-visible');
+  assert.equal(await keyboardAction.count(), 1);
+  const focus = await keyboardAction.evaluate((action) => {
+    const ring = getComputedStyle(action, '::after');
+    return [ring.outlineStyle, ring.outlineWidth, ring.outlineOffset];
+  });
+  assert.deepEqual(focus, ['solid', '2px', '3px']);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.salon-booking__choice:target').count(), 1);
+  assert(await page.locator('#tpl-calendar').isVisible());
+
+  await page.goto(`${baseURL}${direction}-completo-aberta.html`);
+  const card = page.locator('.salon-service').filter({ has: page.getByRole('heading', { name: 'Escova', exact: true }) });
+  await card.click();
+  assert.equal(await page.locator('.salon-booking__choice:target').textContent(), 'Escova');
+  console.log(`PASS teclado e ponteiro ${direction} • Space/Enter abre e fecha Menu • âncora foca Serviços • cartão com anel e acionável pelo centro`);
+}
+
+async function verifyMotion(page, baseURL, direction) {
+  const style = async (locator) => locator.evaluate((element) => {
+    const { animationDuration, animationName, opacity, transform } = getComputedStyle(element);
+    return { animationDuration, animationName, opacity, transform };
+  });
+  for (const mode of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion: mode });
+    await page.goto(`${baseURL}${direction}-completo-aberta.html`);
+    await page.locator('summary').click();
+    const menu = await style(page.locator('.salon-topbar__menu nav'));
+    await page.locator('summary').click();
+    await page.getByRole('link', { name: 'Ver horários — Escova' }).click();
+    const calendar = await style(page.locator('.salon-booking'));
+    const scrollBehavior = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
+
+    await page.goto(`${baseURL}${direction}-completo-fechada.html`);
+    await page.locator('.salon-mobile-bar a[href="#tpl-request"]').click();
+    const form = await style(page.locator('.demo-form'));
+    if (mode === 'reduce') {
+      for (const result of [menu, calendar, form]) {
+        assert.deepEqual(result, { animationDuration: '0s', animationName: 'none', opacity: '1', transform: 'none' });
+      }
+      assert.equal(scrollBehavior, 'auto');
+    } else {
+      assert.equal(menu.animationDuration, '0.15s');
+      assert.equal(calendar.animationDuration, '0.22s');
+      assert.equal(form.animationDuration, '0.22s');
+      assert.equal(scrollBehavior, 'smooth');
+    }
+    console.log(`PASS movimento ${direction} • ${mode} • menu ${menu.animationDuration} • agenda ${calendar.animationDuration} • formulário ${form.animationDuration} • rolagem ${scrollBehavior}`);
+  }
+}
+
+async function captureRefinement(browser, baseURL) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  try {
+    for (const width of [...new Set([...responsiveWidths, 599, 600, 1023])].sort((a, b) => a - b)) {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 960 });
+      for (const variant of pages) {
+        await page.goto(`${baseURL}${variant}.html`);
+        await ready(page, variant);
+        assert.equal(await page.locator('#demo').count(), 1);
+        assert.equal(await page.locator('body > footer').count(), 1);
+        await verifyResponsive(page, width, variant, 'página inicial');
+        await verifyLayout(page, variant, width);
+        if (variant.startsWith('terracota-completo')) await verifyHeroContrast(page, variant, width);
+        const firstMatrix = variant.endsWith('-completo-aberta') || variant.endsWith('-minimo-fechada');
+        if ([375, 768, 1024, 1440].includes(width) || (firstMatrix && responsiveWidths.includes(width))) {
+          await captureOverview(context, page, variant, width, width < 600);
+        }
+        if ([320, 599, 600, 1023, 1024, 1920].includes(width)) {
+          await capture(page, `${variant}-viewport-${width}.png`);
+        }
+        if ([375, 768].includes(width)) {
+          if (variant.endsWith('-aberta')) await captureBooking(page, variant, width);
+          else await captureForm(page, variant, width);
+        }
+        if ([375, 1024, 1440].includes(width)) {
+          // Resize the base text without changing the device viewport.
+          await page.goto(`${baseURL}${variant}.html`);
+          await ready(page, variant);
+          await page.evaluate(() => {
+            document.documentElement.style.fontSize = '200%';
+          });
+          assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '32px');
+          await verifyResponsive(page, width, variant, 'texto a 200%');
+        }
+      }
+    }
+    for (const direction of directions) {
+      await page.setViewportSize({ width: 375, height: 844 });
+      await verifyKeyboard(page, baseURL, direction);
+      await verifyMotion(page, baseURL, direction);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function verifyHeroContrast(page, variant, width) {
+  const contrast = await page.locator('.salon-hero').evaluate(async (hero) => {
+    const photo = hero.querySelector('img.salon-hero__cover');
+    await photo.decode();
+    const bounds = hero.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(bounds.width);
+    canvas.height = Math.ceil(bounds.height);
+    const ctx = canvas.getContext('2d');
+    const style = getComputedStyle(photo);
+    const [x, y] = style.objectPosition.split(' ').map((percent) => parseFloat(percent) / 100);
+    const scale = Math.max(bounds.width / photo.naturalWidth, bounds.height / photo.naturalHeight);
+    const imageWidth = photo.naturalWidth * scale;
+    const imageHeight = photo.naturalHeight * scale;
+    ctx.drawImage(photo, (bounds.width - imageWidth) * x, (bounds.height - imageHeight) * y, imageWidth, imageHeight);
+
+    const overlay = getComputedStyle(hero, '::before').backgroundImage;
+    const gradient = overlay.startsWith('linear-gradient(90deg')
+      ? ctx.createLinearGradient(0, 0, bounds.width, 0)
+      : ctx.createLinearGradient(0, 0, 0, bounds.height);
+    for (const [, color, stop] of overlay.matchAll(/(rgba?\([^)]+\)) ([\d.]+)%/g)) {
+      gradient.addColorStop(Number(stop) / 100, color);
+    }
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const luminance = (r, g, b) => [r, g, b].reduce((total, value, index) => {
+      const srgb = value / 255;
+      const linear = srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
+      return total + linear * [.2126, .7152, .0722][index];
+    }, 0);
+    return Array.from(hero.querySelectorAll('h1, .salon-city'), (element) => {
+      const foreground = luminance(...getComputedStyle(element).color.match(/\d+/g).map(Number));
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      let minimum = Infinity;
+      for (const box of range.getClientRects()) {
+        const data = ctx.getImageData(Math.floor(box.left - bounds.left), Math.floor(box.top - bounds.top),
+          Math.ceil(box.width), Math.ceil(box.height)).data;
+        for (let index = 0; index < data.length; index += 4) {
+          const background = luminance(data[index], data[index + 1], data[index + 2]);
+          minimum = Math.min(minimum, (foreground + .05) / (background + .05));
+        }
+      }
+      return minimum;
+    });
+  });
+  assert(contrast.every((ratio) => Number.isFinite(ratio) && ratio >= 4.5),
+    `${variant} ${width} px: título/cidade com contraste ${contrast.map((ratio) => ratio.toFixed(2)).join('/')}`);
+  console.log(`PASS contraste ${variant} ${width} px • título ${contrast[0].toFixed(2)}:1 • cidade ${contrast[1].toFixed(2)}:1`);
+}

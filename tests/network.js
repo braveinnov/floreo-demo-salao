@@ -231,8 +231,8 @@ await withBrowser(async (browser, baseURL) => {
       assert.equal(await page.locator('.salon-service img').count(), 0);
       if (teamPreview) {
         assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
-        assert.equal(await page.locator('.salon-team__badge').textContent(), 'Prévia');
-        assert.equal(await page.locator('.salon-team p').first().textContent(), 'Esta seção chega às páginas dos salões numa próxima versão.');
+        assert.equal(await page.locator('.salon-team').getByText('Prévia', { exact: true }).count(), 0);
+        assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção chega às páginas dos salões numa próxima versão.');
       }
       await decodePagePhotos(page);
       const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
@@ -251,7 +251,7 @@ await withBrowser(async (browser, baseURL) => {
         const selectedName = single ? 'Corte masculino' : 'Escova';
         const calendar = page.locator('#tpl-calendar');
         assert.equal(await calendar.isHidden(), !single);
-        await page.locator('.salon-hero a[href="#tpl-booking"]').click();
+        await page.locator('.salon-mobile-bar a[href="#tpl-booking"]').click();
         assert.equal(new URL(page.url()).hash, '#tpl-booking');
         assert.equal(await calendar.isHidden(), !single);
         const switchService = page.getByRole('link', { name: 'Trocar serviço' });

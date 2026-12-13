@@ -150,8 +150,7 @@ function fillModel(model, form, salon, open, direction) {
     'business-whatsapp': salon.whatsapp,
     'business-socials': salon.socials?.length && salon.socials,
     'business-services': services.length && services,
-    'business-team': direction.slug === 'pessego' && salon.team?.length &&
-      salon.team.every(({ portrait }) => portrait) && salon.team,
+    'business-team': direction.slug === 'pessego' && salon.team?.length && salon.team,
   };
   const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
 
@@ -180,16 +179,22 @@ function fillModel(model, form, salon, open, direction) {
       } else if (slot === 'business-services') {
         appendMarkup(node, serviceList(value, open));
       } else if (slot === 'business-socials') {
-        appendMarkup(node, value.map(({ network }) => `<li><a class="salon-button salon-button--outline" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
+        appendMarkup(node, value.map(({ network }) => `<li><a href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
       } else if (slot === 'business-team') {
-        appendMarkup(node, value.map(({ name, specialty, bio, portrait }) => `<li class="salon-team__card">
-          <img src="./assets/${escape(portrait)}" alt="" loading="lazy" width="120" height="144">
-          <div>
-            <h3>${escape(name)}</h3>
-            <p class="salon-team__specialty">${escape(specialty)}</p>
-            <p>${escape(bio)}</p>
-          </div>
-        </li>`).join(''));
+        appendMarkup(node, value.map(({ name, specialty, bio, portrait }) => {
+          const initials = name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0]).join('').toLocaleUpperCase('pt-BR');
+          const photo = portrait
+            ? `<img class="salon-team__portrait" src="./assets/${escape(portrait)}" alt="" loading="lazy" width="448" height="560">`
+            : `<span class="salon-team__portrait" aria-hidden="true">${escape(initials)}</span>`;
+          return `<li class="salon-team__card">
+            ${photo}
+            <div>
+              <h3>${escape(name)}</h3>
+              <p class="salon-team__specialty">${escape(specialty)}</p>
+              <p>${escape(bio)}</p>
+            </div>
+          </li>`;
+        }).join(''));
       } else {
         tree.insertText(node, value);
         if (slot === 'business-about' && direction.slug === 'terracota' && salon.aboutImage) {
