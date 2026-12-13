@@ -63,7 +63,13 @@ async function verifyFullWidth(button) {
   assert(size.difference < 1, 'O botão principal deve preencher a largura do componente.');
 }
 
-async function exerciseBooking(page, salon, direction) {
+async function verifyBookingDuration(widget, minutes, summary = false) {
+  const duration = widget.locator(summary ? 'bui-card.summary small' : 'header small');
+  assert.match(await duration.textContent(), new RegExp(`^${minutes} minutos ·`));
+  record('DURAÇÃO', minutes, summary ? 'resumo' : 'topo', 'PASS');
+}
+
+async function exerciseBooking(page, salon, minutes) {
   const status = page.locator('#tpl-calendar + p[role="status"]');
   assert.equal(await status.count(), 1);
   assert.equal(await status.textContent(), '');
@@ -92,9 +98,11 @@ async function exerciseBooking(page, salon, direction) {
   assert.equal(await script.getAttribute('crossorigin'), 'anonymous');
   assert.equal(await script.getAttribute('defer'), '');
 
+  await verifyBookingDuration(widget, minutes);
   await verifyFullWidth(widget.locator('bui-button.primary'));
   await widget.getByRole('radio').first().click();
   await widget.getByRole('button', { name: 'Continuar' }).click();
+  await verifyBookingDuration(widget, minutes, true);
   const optIn = widget.locator('#whatsapp-messages');
   const required = widget.locator('#lgpd');
   assert.equal(await required.evaluate((element) => element.checked), false);
@@ -303,7 +311,19 @@ await withBrowser(async (browser, baseURL) => {
             await action.click();
           }
           await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
-          await exerciseBooking(page, salon, direction);
+          await exerciseBooking(page, salon, single ? 30 : 45);
+          if (!single) {
+            for (const [name, minutes] of [['Hidratação', 45], ['Design de sobrancelha', 30]]) {
+              await switchService.click();
+              await page.getByRole('link', { name: `Ver horários — ${name}` }).click();
+              const widget = calendar.locator('brave-booking');
+              await widget.getByRole('radio').first().waitFor({ timeout: 15_000 });
+              await verifyBookingDuration(widget, minutes);
+              await widget.getByRole('radio').first().click();
+              await widget.getByRole('button', { name: 'Continuar' }).click();
+              await verifyBookingDuration(widget, minutes, true);
+            }
+          }
         } else {
           const panels = await page.locator('main > section').evaluateAll((sections) =>
             sections.slice(0, 2).map((section) => section.id));

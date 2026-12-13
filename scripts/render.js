@@ -225,7 +225,9 @@ function fillModel(model, form, salon, open, direction) {
         salonName: salon.name,
         calendarId: `demo-${salon.slug}`,
         formId: `demo-${salon.slug}`,
-        appointmentMinutes: salon.appointmentMinutes,
+        serviceMinutes: Object.fromEntries(services.filter(({ long }) => !long)
+          .map(({ targetId, durationMinutes }) => [targetId, durationMinutes])),
+        defaultService: services.length === 1 ? services[0].targetId : undefined,
         hours: salon.hours.map(({ days, start, end }) => ({ days, start, end })),
       }));
     }
@@ -282,7 +284,7 @@ const homeSalons = {
   completo: {
     id: 'mare-mansa',
     shortName: 'Maré Mansa',
-    description: 'Uma página com fotos, equipe e vários serviços.',
+    description: 'Uma página com fotos e vários serviços.',
     times: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
   },
   minimo: {
