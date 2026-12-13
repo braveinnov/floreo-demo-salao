@@ -304,6 +304,12 @@ a { color: var(--salon-accent); }
 .salon-booking__choice:target, .salon-booking__choice:only-child { display: block; }
 .salon-booking__intro { margin-block: 4px var(--salon-title-space); font-size: var(--salon-small-size); color: var(--salon-muted); }
 brave-booking { display: block; min-inline-size: 0; }
+.salon-booking__status:not(:empty) {
+  margin-block-start: var(--salon-title-space);
+  color: var(--salon-accent);
+  font-size: var(--salon-small-size);
+  font-weight: 700;
+}
 
 .salon-location { display: grid; gap: var(--salon-content-space); }
 .salon-location .salon-city { font-weight: 700; color: var(--salon-ink); }

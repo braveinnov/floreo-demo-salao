@@ -6,6 +6,7 @@ import { cdnScript, decodePagePhotos, pages, ready, withBrowser } from './browse
 const removedBanner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const browserPhone = '11900000000';
 const captureDirectory = process.argv[2];
+const captureReceipt = process.argv[3] === 'recibo';
 if (captureDirectory) await mkdir(captureDirectory, { recursive: true });
 const cspExceptions = [
   "style-src-attr 'unsafe-inline'", // The widget renders button width as an attribute.
@@ -58,7 +59,10 @@ async function verifyFullWidth(button) {
   assert(size.difference < 1, 'O botão principal deve preencher a largura do componente.');
 }
 
-async function exerciseBooking(page, salon) {
+async function exerciseBooking(page, salon, direction) {
+  const status = page.locator('#tpl-calendar + p[role="status"]');
+  assert.equal(await status.count(), 1);
+  assert.equal(await status.textContent(), '');
   const widget = page.locator('brave-booking');
   assert.equal(await widget.locator('.booking-ui.default-theme').count(), 0, 'O widget deve montar com o tema mesmo quando começa oculto.');
   const config = await widget.evaluate((element) => ({
@@ -109,14 +113,25 @@ async function exerciseBooking(page, salon) {
   await required.locator('wa-icon[name="check"] svg').waitFor({ state: 'visible' });
   await verifyFullWidth(widget.locator('bui-button.primary'));
   record('VISUAL', 'botões principais com largura total e ícone de confirmação da LGPD visível');
-  if (captureDirectory) {
-    const file = resolve(captureDirectory, `${salon}-lgpd-390.png`);
+  if (captureDirectory && !captureReceipt) {
+    const file = resolve(captureDirectory, `${direction}-${salon}-lgpd-390.png`);
     await widget.screenshot({ path: file, animations: 'disabled' });
     record('CAPTURA', file);
   }
   await widget.getByRole('button', { name: 'Enviar pedido' }).click();
   await widget.getByRole('heading', { name: 'Pedido recebido' }).waitFor();
-  record('AÇÃO', 'marcação simulada concluída');
+  await status.filter({ hasText: /^Demonstração: nada foi enviado$/ }).waitFor();
+  assert.equal(await status.locator('*').count(), 0, 'O aviso precisa ser apenas texto.');
+  if (captureDirectory && captureReceipt && salon === 'completo') {
+    await page.locator('.salon-booking').evaluate((panel) => panel.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const visible = await status.evaluate((note) =>
+      note.getBoundingClientRect().bottom <= document.querySelector('.salon-mobile-bar').getBoundingClientRect().top);
+    assert(visible, 'O aviso precisa ficar acima da barra móvel.');
+    const file = resolve(captureDirectory, `${direction}-pedido-recebido-375.png`);
+    await page.screenshot({ path: file, animations: 'disabled' });
+    record('CAPTURA', file);
+  }
+  record('AÇÃO', 'marcação simulada concluída e aviso de demonstração exibido na página');
 }
 
 async function exerciseForm(page) {
@@ -143,7 +158,7 @@ await withBrowser(async (browser, baseURL) => {
     const open = variant.endsWith('-aberta');
     const problems = [];
     const context = await browser.newContext({
-      viewport: { width: 390, height: 1040 },
+      viewport: captureReceipt ? { width: 375, height: 844 } : { width: 390, height: 1040 },
       serviceWorkers: 'block',
     });
     const reject = (message) => {
@@ -276,7 +291,7 @@ await withBrowser(async (browser, baseURL) => {
           await action.click();
         }
         await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
-        await exerciseBooking(page, salon);
+        await exerciseBooking(page, salon, direction);
       } else {
         const panels = await page.locator('main > section').evaluateAll((sections) =>
           sections.slice(0, 2).map((section) => section.id));

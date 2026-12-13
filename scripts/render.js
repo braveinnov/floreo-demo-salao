@@ -220,6 +220,7 @@ function fillModel(model, form, salon, open, direction) {
       return;
     }
     if (attr(node, 'data-brave-booking') !== undefined) {
+      appendMarkup(node.parentNode, '<p class="salon-booking__status" role="status"></p>');
       setAttr(node, 'data-demo-booking', JSON.stringify({
         salonName: salon.name,
         calendarId: `demo-${salon.slug}`,
