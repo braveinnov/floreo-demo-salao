@@ -1,0 +1,51 @@
+[data-direcao="pessego"] .salon-hero__content h1 {
+  max-width: 14ch;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+[data-direcao="pessego"] .salon-hero__cover {
+  aspect-ratio: 7 / 5;
+  border-radius: 50% 50% 1.1rem 1.1rem / 47% 47% 1.1rem 1.1rem;
+}
+
+[data-direcao="pessego"] .salon-hero__content .salon-button {
+  border-radius: 100vmax;
+}
+
+[data-direcao="pessego"] .salon-service {
+  border-width: 1px 0 0;
+  border-radius: .95rem;
+}
+
+[data-direcao="pessego"] #tpl-sobre {
+  padding-inline: clamp(1rem, 2.65vw, 2rem);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--salon-tint);
+}
+
+[data-direcao="pessego"] #tpl-sobre + .salon-section { border-top: 0; }
+
+@media (max-width: 719px) {
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
+    grid-template-areas: none;
+    gap: .85rem;
+  }
+
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
+    display: contents;
+  }
+
+  [data-direcao="pessego"] .salon-hero__cover { grid-area: auto; order: 2; }
+  [data-direcao="pessego"] .salon-hero__logo { order: 0; margin-bottom: 0; }
+  [data-direcao="pessego"] .salon-hero__content h1 { order: 1; }
+  [data-direcao="pessego"] .salon-hero__content .salon-city { order: 3; }
+  [data-direcao="pessego"] .salon-hero__content .salon-button { order: 4; margin-block-start: .25rem; }
+}
+
+@media (min-width: 720px) {
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+  }
+}

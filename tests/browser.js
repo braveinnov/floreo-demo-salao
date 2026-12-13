@@ -2,7 +2,9 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-export const pages = ['completo-aberta', 'completo-fechada', 'minimo-aberta', 'minimo-fechada'];
+export const directions = ['terracota', 'pessego'];
+export const pages = directions.flatMap((direction) =>
+  ['completo-aberta', 'completo-fechada', 'minimo-aberta', 'minimo-fechada'].map((page) => `${direction}-${page}`));
 export const cdnScript = 'https://cdn.braveinnov.com/brave-platform-ui-webcomponents/2.8.5/brave-booking.iife.js';
 const prefix = '/floreo-demo-salao/';
 const site = new URL('../site/', import.meta.url);
@@ -22,7 +24,7 @@ export async function withBrowser(run) {
       return;
     }
     const path = request.url.slice(prefix.length) || 'index.html';
-    if (!/^(?:(?:assets|demo)\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(path)) {
+    if (!/^(?:assets\/(?:fontes\/)?|demo\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(path)) {
       response.writeHead(404).end();
       return;
     }
@@ -55,6 +57,9 @@ export async function withBrowser(run) {
 export async function ready(page, variant) {
   if (variant.endsWith('-aberta')) {
     await page.locator('#tpl-booking .salon-service').first().waitFor();
+    if (variant.endsWith('-minimo-aberta')) {
+      await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+    }
   } else {
     await page.locator('#demo-form input[name="name"]').waitFor();
   }

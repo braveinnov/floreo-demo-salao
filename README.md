@@ -4,7 +4,7 @@ Demonstração pública da página de agendamento de um salão no Floreo, com do
 
 ## O que é
 
-- Quatro páginas: um salão completo e um salão mínimo, cada um com a agenda aberta e com a agenda fechada.
+- Oito páginas nas direções Terracota e Pêssego. Cada direção mostra o salão completo e o mínimo com a agenda aberta e fechada.
 - A página não mora aqui. O build lê a revisão do modelo «classico» no repositório público [`braveinnov/floreo-modelos`](https://github.com/braveinnov/floreo-modelos), fixada pelo SHA, confere o sha256 do `page.html` e do `form.json` e para se não baterem. Depois, ele só preenche os dados dos salões fictícios.
 - Toda página traz uma faixa de demonstração no topo e não é indexada pelos buscadores.
 
@@ -34,7 +34,7 @@ npm run test:network
 npm run capture -- /caminho/das/capturas
 ```
 
-O teste serve a demo em uma origem isolada da própria máquina, sob o mesmo prefixo do Pages. Ele percorre as quatro páginas, verifica links e violações de CSP, conclui os dois fluxos em memória e registra o resultado de cada requisição. O workflow de prova de rede usa disparo manual. A política permite atributos de estilo usados nos botões do widget e a leitura de seu ícone SVG embutido por `data:`. O teste confere as duas diretivas, a URL exata do bundle e a integridade configurada.
+O teste serve a demo em uma origem isolada da própria máquina, sob o mesmo prefixo do Pages. Ele percorre as oito páginas, verifica links e violações de CSP, conclui os dois fluxos em memória e registra o resultado de cada requisição. O workflow de prova de rede usa disparo manual. A política permite atributos de estilo usados nos botões do widget e a leitura de seu ícone SVG embutido por `data:`. O teste confere as duas diretivas, a URL exata do bundle, a integridade configurada e o carregamento das fontes locais de cada direção.
 
 ## Atualizar o pino
 
@@ -51,4 +51,4 @@ O teste serve a demo em uma origem isolada da própria máquina, sob o mesmo pre
 
 3. Atualize `sha` e os dois hashes em `modelo.lock`. Rode `scripts/build` e a prova de rede. O build valida os bytes antes de gerar o site. Após o merge do modelo, refaça o pino para o commit mesclado.
 
-O tema, a fonte Sen e sua licença acompanham a demo. A capa foi gerada no Pencil e o monograma foi desenhado para o salão fictício.
+Terracota usa DM Serif Text e Instrument Sans. Pêssego usa Bricolage Grotesque e DM Sans. As fontes e licenças OFL acompanham as respectivas folhas de tema. A capa foi gerada no Pencil e o monograma foi desenhado para o salão fictício.

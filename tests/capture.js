@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { pages, ready, withBrowser } from './browser.js';
+import { directions, pages, ready, withBrowser } from './browser.js';
 
 const [output, selected] = process.argv.slice(2);
 const review = selected === 'revisao';
 const variants = review
-  ? ['minimo-aberta', 'completo-fechada']
-  : selected === 'completo' ? pages.filter((variant) => variant.startsWith('completo-')) : pages;
+  ? pages.filter((variant) => variant.endsWith('-minimo-aberta') || variant.endsWith('-completo-fechada'))
+  : selected === 'completo' ? pages.filter((variant) => variant.includes('-completo-')) : pages;
 if (!output) throw new Error('Informe um diretório para as capturas.');
 await mkdir(output, { recursive: true });
 
@@ -56,6 +56,10 @@ await withBrowser(async (browser, baseURL) => {
     const context = await browser.newContext({ viewport: { width, height } });
     try {
       const page = await context.newPage();
+      await page.goto(baseURL);
+      const destinations = await page.locator('.demo-index a').evaluateAll((links) =>
+        links.map((link) => new URL(link.href).pathname.split('/').at(-1)));
+      assert.deepEqual(destinations.sort(), pages.map((variant) => `${variant}.html`).sort());
       for (const variant of variants) {
         await page.goto(`${baseURL}${variant}.html`);
         await ready(page, variant);
@@ -96,54 +100,53 @@ await withBrowser(async (browser, baseURL) => {
   });
   try {
     const page = await context.newPage();
-    const salons = review ? ['completo', 'minimo'] : ['completo'];
-    for (const salon of salons) {
-      const single = salon === 'minimo';
-      const name = single ? 'Corte masculino' : 'Escova';
-      await page.goto(`${baseURL}${salon}-aberta.html`);
+    for (const direction of directions) {
+      await page.goto(`${baseURL}${direction}-completo-aberta.html`);
       await page.locator('.salon-mobile-bar a[href="#tpl-booking"]').tap();
       await assertAboveBar(page.getByRole('heading', { name: 'Serviços', exact: true }));
-      assert.equal(await page.locator('#tpl-calendar').isHidden(), !single);
-      if (review) await capture(page, `${salon}-aberta-antes-390.png`);
+      assert.equal(await page.locator('#tpl-calendar').isHidden(), true);
+      if (review) await capture(page, `${direction}-completo-aberta-antes-390.png`);
 
-      const action = page.getByRole('link', { name: `Ver horários — ${name}` });
+      const action = page.getByRole('link', { name: 'Ver horários — Escova' });
       const target = await action.getAttribute('href');
       await action.tap();
       await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
       assert.equal(new URL(page.url()).hash, target);
-      assert.equal(await page.locator(target).textContent(), name);
+      assert.equal(await page.locator(target).textContent(), 'Escova');
       await assertAboveBar(page.getByRole('heading', { name: 'Agende seu horário', exact: true }));
-      const file = review ? `${salon}-aberta-depois-390.png` : 'viewport-ancora-agenda-390.png';
-      await capture(page, file);
-      console.log(`PASS viewport 390 × 844: ${salon}, âncoras dos serviços e da agenda acima da barra fixa`);
-    }
+      await capture(page, `${direction}-viewport-agenda-390.png`);
 
-    await page.goto(`${baseURL}minimo-fechada.html`);
-    const barAction = page.locator('.salon-mobile-bar a[href="#tpl-request"]');
-    await barAction.tap();
-    await assertAboveBar(page.getByRole('heading', { name: 'Peça seu horário', exact: true }));
-    assert.equal(await barAction.evaluate((action) => getComputedStyle(action).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
-    await page.locator('input[name="day"]').focus();
-    await page.keyboard.press('Tab');
-    const period = page.locator('input[name="period"]');
-    assert.equal(await period.evaluate((field) => document.activeElement === field), true);
-    await assertAboveBar(period);
-    await capture(page, 'viewport-campo-foco-390.png');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const submit = page.getByRole('button', { name: 'Enviar pedido' });
-    assert.equal(await submit.evaluate((button) => document.activeElement === button), true);
-    await assertAboveBar(submit);
-    if (review) {
-      await assertAboveBar(page.locator('#demo-form-service-help'));
-      await capture(page, 'fechada-formulario-390.png');
+      await page.goto(`${baseURL}${direction}-minimo-aberta.html`);
+      await ready(page, `${direction}-minimo-aberta`);
+      assert.equal(await page.getByRole('link', { name: 'Ver horários' }).count(), 0);
+      assert.equal(await page.getByRole('link', { name: 'Trocar serviço' }).count(), 0);
+      const choice = page.locator('.salon-booking__choice');
+      await choice.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await assertAboveBar(choice);
+      await capture(page, `${direction}-viewport-agenda-unica-390.png`);
 
-      await page.goto(`${baseURL}completo-fechada.html#tpl-booking`);
-      await assertAboveBar(page.getByRole('heading', { name: 'Serviços', exact: true }));
-      assert.equal(await page.locator('.salon-service a').count(), 0);
-      await capture(page, 'fechada-servicos-390.png');
+      await page.goto(`${baseURL}${direction}-minimo-fechada.html`);
+      const barAction = page.locator('.salon-mobile-bar a[href="#tpl-request"]');
+      await barAction.tap();
+      await assertAboveBar(page.getByRole('heading', { name: 'Peça seu horário', exact: true }));
+      assert.equal(await barAction.evaluate((action) => getComputedStyle(action).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
+      await page.locator('input[name="day"]').focus();
+      await page.keyboard.press('Tab');
+      const period = page.locator('input[name="period"]');
+      assert.equal(await period.evaluate((field) => document.activeElement === field), true);
+      await assertAboveBar(period);
+      await capture(page, `${direction}-viewport-campo-foco-390.png`);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      const submit = page.getByRole('button', { name: 'Enviar pedido' });
+      assert.equal(await submit.evaluate((button) => document.activeElement === button), true);
+      await assertAboveBar(submit);
+      if (review) {
+        await assertAboveBar(page.locator('#demo-form-service-help'));
+        await capture(page, `${direction}-fechada-formulario-390.png`);
+      }
+      console.log(`PASS viewport 390 × 844: ${direction}, âncoras, agenda única, foco e envio acima da barra fixa`);
     }
-    console.log('PASS viewport 390 × 844: âncora do formulário, campo em foco e envio acima da barra fixa');
   } finally {
     await context.close();
   }

@@ -20,6 +20,10 @@ const expectedCsp = [
   "base-uri 'none'",
   "object-src 'none'",
 ];
+const directionFonts = {
+  terracota: ['DM Serif Text', 'Instrument Sans'],
+  pessego: ['Bricolage Grotesque', 'DM Sans'],
+};
 
 function record(message, ...values) {
   console.log(message, ...values);
@@ -135,7 +139,7 @@ await withBrowser(async (browser, baseURL) => {
   for (const variant of pages) {
     record('PÁGINA', variant);
     const pageURL = `${baseURL}${variant}.html`;
-    const salon = variant.split('-')[0];
+    const [direction, salon] = variant.split('-');
     const open = variant.endsWith('-aberta');
     const problems = [];
     const context = await browser.newContext({
@@ -208,6 +212,10 @@ await withBrowser(async (browser, baseURL) => {
       });
       await page.goto(pageURL);
       await ready(page, variant);
+      assert.equal(await page.locator('html').getAttribute('data-direcao'), direction);
+      const loadedFonts = await page.evaluate(() =>
+        [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family));
+      for (const font of directionFonts[direction]) assert(loadedFonts.includes(font), `Fonte local não carregada: ${font}`);
       assert.equal(await page.locator('#demo').textContent(), banner);
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
       const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
@@ -234,16 +242,23 @@ await withBrowser(async (browser, baseURL) => {
         await page.locator('.salon-hero a[href="#tpl-booking"]').click();
         assert.equal(new URL(page.url()).hash, '#tpl-booking');
         assert.equal(await calendar.isHidden(), !single);
+        const switchService = page.getByRole('link', { name: 'Trocar serviço' });
         const action = page.getByRole('link', { name: `Ver horários — ${selectedName}` });
-        const target = await action.getAttribute('href');
-        assert.match(target, /^#tpl-service-\d+$/);
-        await action.click();
-        assert.equal(new URL(page.url()).hash, target);
-        assert.equal(await page.locator(target).textContent(), selectedName);
-        await page.getByRole('link', { name: 'Trocar serviço' }).click();
-        assert.equal(new URL(page.url()).hash, '#tpl-booking');
-        assert.equal(await calendar.isHidden(), !single);
-        await action.click();
+        if (single) {
+          assert.equal(await action.count(), 0);
+          assert.equal(await switchService.count(), 0);
+          assert.equal(await page.locator('.salon-booking__choice').textContent(), selectedName);
+        } else {
+          const target = await action.getAttribute('href');
+          assert.match(target, /^#tpl-service-\d+$/);
+          await action.click();
+          assert.equal(new URL(page.url()).hash, target);
+          assert.equal(await page.locator(target).textContent(), selectedName);
+          await switchService.click();
+          assert.equal(new URL(page.url()).hash, '#tpl-booking');
+          assert.equal(await calendar.isHidden(), true);
+          await action.click();
+        }
         await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
         await exerciseBooking(page, salon);
       } else {
@@ -266,5 +281,5 @@ await withBrowser(async (browser, baseURL) => {
   }
   assert.equal(requests, completed, 'Cada requisição deve ter um resultado');
   assert.deepEqual(failures, [], 'Todas as páginas devem passar na prova de rede');
-  record(`PASS 4 páginas | ${completed} requisições respondidas | 0 links saindo da página | 0 violações de CSP`);
+  record(`PASS ${pages.length} páginas | ${completed} requisições respondidas | 0 links saindo da página | 0 violações de CSP`);
 });

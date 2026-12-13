@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { indexPage, salonPage, validateSalon } from './render.js';
+import { directions, indexPage, salonPage, validateSalon } from './render.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -47,11 +47,13 @@ async function build() {
     for (const file of ['booking.js', 'mock.js', 'form.js']) {
       await cp(new URL(`demo/${file}`, root), `${output}/demo/${file}`);
     }
-    for (const salon of salons) {
-      for (const state of ['aberta', 'fechada']) {
-        const file = `${salon.slug}-${state}.html`;
-        await writeFile(`${output}/${file}`, salonPage(model, form, salon, state));
-        console.log(`Gerado: site/${file}`);
+    for (const direction of directions) {
+      for (const salon of salons) {
+        for (const state of ['aberta', 'fechada']) {
+          const file = `${direction.slug}-${salon.slug}-${state}.html`;
+          await writeFile(`${output}/${file}`, salonPage(model, form, salon, state, direction));
+          console.log(`Gerado: site/${file}`);
+        }
       }
     }
     await writeFile(`${output}/index.html`, indexPage(salons));

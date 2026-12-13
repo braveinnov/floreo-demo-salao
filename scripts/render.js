@@ -19,6 +19,10 @@ const networkLabels = new Map([
   ['tiktok', 'TikTok'],
   ['site', 'Site'],
 ]);
+export const directions = [
+  { slug: 'terracota', label: 'Terracota' },
+  { slug: 'pessego', label: 'Pêssego' },
+];
 const integerBetween = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 export function validateSalon(salon) {
@@ -194,17 +198,21 @@ function fillModel(model, form, salon, open) {
   return serialize(fragment);
 }
 
-function document({ title, theme = 'minimo', body, scripts = '' }) {
+function document({ title, theme = 'minimo', direction, body, scripts = '' }) {
+  const directionAttribute = direction ? ` data-direcao="${escape(direction.slug)}"` : '';
+  const themeSheet = direction ? `tema-${escape(direction.slug)}.css` : 'tema-salao.css';
+  const directionStylesheet = direction ? `<link rel="stylesheet" href="./assets/layout-${escape(direction.slug)}.css">` : '';
   return `<!doctype html>
-<html lang="pt-BR" data-salao="${escape(theme)}">
+<html lang="pt-BR" data-salao="${escape(theme)}"${directionAttribute}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <meta name="robots" content="noindex">
   <title>${escape(title)}</title>
-  <link rel="stylesheet" href="./assets/tema-salao.css">
+  <link rel="stylesheet" href="./assets/${themeSheet}">
   <link rel="stylesheet" href="./assets/pagina.css">
+  ${directionStylesheet}
   ${scripts}
 </head>
 <body>
@@ -215,11 +223,12 @@ function document({ title, theme = 'minimo', body, scripts = '' }) {
 `;
 }
 
-export function salonPage(model, form, salon, state) {
+export function salonPage(model, form, salon, state, direction) {
   const open = state === 'aberta';
   return document({
-    title: salon.name,
+    title: `${salon.name} · ${direction.label}`,
     theme: salon.slug,
+    direction,
     body: fillModel(model, form, salon, open),
     scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
       : '<script type="module" src="./demo/form.js"></script>',
@@ -227,17 +236,23 @@ export function salonPage(model, form, salon, state) {
 }
 
 export function indexPage(salons) {
-  const rows = salons.map(({ slug, name }) => `
-    <section class="demo-index__salon">
-      <h2>${escape(name)}</h2>
-      <a class="salon-button" href="./${slug}-aberta.html">Agenda aberta</a>
-      <a class="salon-button salon-button--outline" href="./${slug}-fechada.html">Agenda fechada</a>
-    </section>`).join('');
+  const rows = directions.map((direction) => {
+    const options = salons.map(({ slug, name }) => `
+      <div class="demo-index__salon">
+        <h3>${escape(name)}</h3>
+        <a class="salon-button" href="./${direction.slug}-${slug}-aberta.html">Agenda aberta</a>
+        <a class="salon-button salon-button--outline" href="./${direction.slug}-${slug}-fechada.html">Agenda fechada</a>
+      </div>`).join('');
+    return `<section class="demo-index__direction">
+      <h2>${escape(direction.label)}</h2>
+      ${options}
+    </section>`;
+  }).join('');
   return document({
     title: 'Demo de agendamento',
     body: `<main class="salon-shell demo-index">
       <h1>Demo de agendamento</h1>
-      <p>Escolha um salão e um estado da agenda. A capa e o logotipo são ilustrativos. As fotos de cada salão dependem do armazenamento.</p>
+      <p>Escolha uma direção visual, um salão e um estado da agenda. A capa e o logotipo são ilustrativos.</p>
       ${rows}
     </main>`,
   });
