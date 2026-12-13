@@ -87,14 +87,19 @@ function price(cents) {
   return `a partir de R$ ${amount}`;
 }
 
-function serviceList(services, open) {
+function serviceList(services, open, terracota) {
   return services.map(({ id, name, durationMinutes, priceFromCents, long, targetId }) => {
     const details = [duration(durationMinutes)];
     if (priceFromCents !== undefined) details.push(price(priceFromCents));
-    const label = long ? 'Combinar pelo WhatsApp' : 'Ver horários';
+    const label = long ? (terracota ? 'Pelo WhatsApp' : 'Combinar pelo WhatsApp') : 'Ver horários';
+    const serviceName = terracota && id === 'design-sobrancelha' ? 'Sobrancelha' : name;
+    const accessibleLabel = terracota
+      ? long ? `Combinar ${name} pelo WhatsApp` : `Ver horários de ${serviceName}`
+      : `${label} — ${name}`;
+    const arrow = terracota && long ? '↗' : '→';
     const href = long ? '#demo' : `#${targetId}`;
     const action = open
-      ? `<a class="salon-service__action" href="${href}" aria-label="${label} — ${escape(name)}">${label}<span class="salon-service__arrow" aria-hidden="true">→</span></a>`
+      ? `<a class="salon-service__action" href="${href}" aria-label="${escape(accessibleLabel)}">${label}<span class="salon-service__arrow" aria-hidden="true">${arrow}</span></a>`
       : '';
     return `<li class="salon-service" data-service="${escape(id)}">
       <div class="salon-service__details">
@@ -153,6 +158,7 @@ function renderDemoTeam(team) {
 
 function fillModel(model, form, salon, open, direction) {
   const fragment = parseFragment(model);
+  const terracota = direction.slug === 'terracota';
   const services = salon.services.map((service, index) => ({
     ...service,
     long: service.durationMinutes > salon.appointmentMinutes,
@@ -197,7 +203,7 @@ function fillModel(model, form, salon, open, direction) {
         setAttr(node, 'href', '#demo');
         tree.insertText(node, attr(node, 'aria-label'));
       } else if (slot === 'business-services') {
-        appendMarkup(node, serviceList(value, open));
+        appendMarkup(node, serviceList(value, open, terracota));
       } else if (slot === 'business-socials') {
         appendMarkup(node, value.map(({ network }) => `<li><a href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
       } else {
@@ -232,6 +238,14 @@ function fillModel(model, form, salon, open, direction) {
       }));
     }
     for (const child of [...(node.childNodes ?? [])]) fill(child);
+    if (terracota && open && attr(node, 'class') === 'salon-services-intro') {
+      tree.detachNode(node.childNodes[0]);
+      tree.insertText(node, 'Escolha um serviço para ver os horários livres na agenda do salão.');
+    }
+    if (terracota && attr(node, 'class') === 'salon-hero__content') {
+      if (!open && salon.cover) appendMarkup(node, '<a class="salon-button salon-button--hero" href="#tpl-request">Pedir horário</a>');
+      appendMarkup(node, '<a class="salon-hero__services" href="#tpl-booking">Ver serviços <span aria-hidden="true">↓</span></a>');
+    }
   }
 
   fill(fragment);
