@@ -17,7 +17,7 @@ const fileTypes = {
   woff2: 'font/woff2',
 };
 
-export async function withBrowser(run) {
+export async function withBrowser(run, engine = chromium) {
   const server = createServer(async (request, response) => {
     if (request.method !== 'GET' || !request.url.startsWith(prefix)) {
       response.writeHead(404).end();
@@ -41,8 +41,8 @@ export async function withBrowser(run) {
   });
 
   try {
-    const channel = process.env.PLAYWRIGHT_CHANNEL;
-    const browser = await chromium.launch(channel ? { channel } : {});
+    const channel = engine === chromium ? process.env.PLAYWRIGHT_CHANNEL : undefined;
+    const browser = await engine.launch(channel ? { channel } : {});
     try {
       const baseURL = `http://127.0.0.1:${server.address().port}${prefix}`;
       await run(browser, baseURL);

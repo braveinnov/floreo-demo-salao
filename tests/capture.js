@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { webkit } from 'playwright';
 import { decodePagePhotos, directions, pages, ready, withBrowser } from './browser.js';
 
 const [output, selected] = process.argv.slice(2);
 const review = selected === 'revisao';
 const responsive = selected === 'responsivo';
 const refinement = selected === 'refinamento';
+const terracotaCaptures = new Map([[375, 830], [768, 900], [1024, 920], [1440, 940]]);
 const responsiveWidths = [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920];
 const variants = review || responsive
   ? pages.filter((variant) => responsive
@@ -233,6 +235,11 @@ await withBrowser(async (browser, baseURL) => {
   }
 });
 
+if (selected === 'terracota') {
+  await withBrowser((browser, baseURL) => captureGlassModes(browser, baseURL, 'chromium'));
+  await withBrowser((browser, baseURL) => captureGlassModes(browser, baseURL, 'webkit'), webkit);
+}
+
 async function verifyLayout(page, variant, width) {
   const layout = await page.evaluate(() => {
     const metrics = (selector) => {
@@ -397,7 +404,7 @@ async function verifyMotion(page, baseURL, direction) {
 
 async function captureTerracota(browser, baseURL) {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
-  const captures = new Map([[375, 830], [768, 900], [1024, 920], [1440, 940]]);
+  const captures = terracotaCaptures;
   try {
     for (const width of [320, 375, 599, 600, 767, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: captures.get(width) ?? 940 });
@@ -414,6 +421,19 @@ async function captureTerracota(browser, baseURL) {
           [Boolean(link.closest('.salon-mobile-bar')), Boolean(link.closest('.salon-hero'))]);
         assert.deepEqual(locations, [hasMobileBar(variant, width), cover && width >= 768]);
         if (cover) await verifyHeroContrast(page, variant, width);
+        else {
+          const filters = await firstFold.locator('.salon-topbar__inner').evaluate((header) =>
+            [header, document.querySelector('.salon-mobile-bar')].map((element) => getComputedStyle(element).backdropFilter));
+          assert.deepEqual(filters, ['none', 'none']);
+        }
+        const cards = await page.locator('.salon-service, .salon-request .demo-form, .salon-location').evaluateAll(
+          (elements) => elements.map((element) => {
+            const style = getComputedStyle(element);
+            return [style.borderTopColor, style.borderTopWidth, style.boxShadow];
+          }),
+        );
+        assert(cards.length > 0);
+        for (const style of cards) assert.deepEqual(style, ['rgb(216, 199, 184)', '1px', 'rgb(255, 255, 255) 0px 1px 0px 0px inset']);
         assert.equal(await page.locator('.salon-service__details').evaluateAll(details =>
           details.every(item => item.scrollWidth <= item.clientWidth + 1)), true);
         if (captures.has(width)) await capture(page, `${variant}-capa-${width}.png`);
@@ -520,55 +540,129 @@ async function captureRefinement(browser, baseURL) {
   }
 }
 
-async function verifyHeroContrast(page, variant, width) {
+async function captureGlassModes(browser, baseURL, engine) {
+  for (const mode of engine === 'chromium' ? ['solid'] : ['glass', 'solid']) {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    try {
+      if (mode === 'solid' && engine === 'chromium') {
+        const session = await page.context().newCDPSession(page);
+        await session.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-reduced-motion', value: 'reduce' },
+            { name: 'prefers-reduced-transparency', value: 'reduce' }],
+        });
+      } else if (mode === 'solid') {
+        // Playwright lacks a WebKit override for this preference. Force the actual rule to match.
+        await page.route('**/layout-terracota.css', async (route) => {
+          const response = await route.fetch();
+          const css = await response.text();
+          const preference = '@media (prefers-reduced-transparency: reduce)';
+          assert(css.includes(preference));
+          await route.fulfill({ response, body: css.replace(preference, '@media all') });
+        });
+      }
+
+      for (const [width, height] of terracotaCaptures) {
+        await page.setViewportSize({ width, height });
+        for (const variant of pages.filter((variant) => variant.startsWith('terracota-completo'))) {
+          await page.goto(`${baseURL}${variant}.html`);
+          await ready(page, variant);
+          if (mode === 'solid' && engine === 'chromium') {
+            assert(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches));
+          }
+          await verifyHeroContrast(page, variant, width, engine, mode);
+          if (variant.endsWith('-aberta')) await capture(page, `${engine}-terracota-${mode}-${width}.png`);
+        }
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+async function verifyHeroContrast(page, variant, width, engine = 'chromium', mode = 'glass') {
   const hero = page.locator('.salon-hero');
   await hero.locator('img.salon-hero__cover').evaluate(photo => photo.decode());
-  const labels = hero.locator('h1, .salon-city');
-  const samples = await labels.evaluateAll((elements) => elements.map((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
+  const { bounds, surfaces, ink, button } = await hero.evaluate((element) => {
+    const content = element.querySelector('.salon-hero__content');
+    const label = content.querySelector('h1');
+    const action = content.querySelector('.salon-button--hero');
+    const services = content.querySelector('.salon-hero__services');
+    const panel = getComputedStyle(content, '::before');
+    const style = getComputedStyle(content);
+    const topbar = getComputedStyle(document.querySelector('.salon-topbar__inner'));
+    const bar = document.querySelector('.salon-mobile-bar');
+    const barStyle = bar.getClientRects().length ? getComputedStyle(bar) : null;
+    const { left } = content.getBoundingClientRect();
+    const padding = parseFloat(getComputedStyle(label).marginTop);
+    const top = label.getBoundingClientRect().top - padding;
+    const bottom = services.getBoundingClientRect().top - parseFloat(getComputedStyle(services).marginTop);
+    const panelWidth = parseFloat(style.gridTemplateColumns);
+    const properties = (surface) => [surface.backgroundColor, surface.backdropFilter || surface.webkitBackdropFilter];
     return {
-      style: element.getAttribute('style'),
-      color: getComputedStyle(element).color,
-      boxes: Array.from(range.getClientRects(), ({ left, top, right, bottom }) => ({ left, top, right, bottom })),
+      bounds: { left, top, right: left + panelWidth, bottom },
+      surfaces: [panel, topbar, ...(barStyle ? [barStyle] : [])].map(properties),
+      ink: [getComputedStyle(label).color, getComputedStyle(content.querySelector('.salon-city')).color],
+      button: action.getClientRects().length ? [getComputedStyle(action).color, getComputedStyle(action).backgroundColor] : null,
     };
+  });
+  const expected = mode === 'solid' ? ['rgb(255, 250, 242)', 'none'] : ['rgba(255, 250, 242, 0.68)', 'blur(18px)'];
+  for (const surface of surfaces) assert.deepEqual(surface, expected);
+  assert.deepEqual(ink, ['rgb(50, 35, 30)', 'rgb(50, 35, 30)']);
+
+  const labels = hero.locator('h1, .salon-city, .salon-button--hero');
+  const previous = await labels.evaluateAll((elements) => elements.map((element) => {
+    const style = element.getAttribute('style');
+    element.style.visibility = 'hidden';
+    return style;
   }));
-  await labels.evaluateAll(elements => elements.forEach(element => element.style.color = 'transparent'));
   let screenshot;
   try {
     screenshot = await page.screenshot({ animations: 'disabled', scale: 'css' });
   } finally {
     await labels.evaluateAll((elements, values) => elements.forEach((element, index) => {
-      if (values[index].style === null) element.removeAttribute('style');
-      else element.setAttribute('style', values[index].style);
-    }), samples);
+      if (values[index] === null) element.removeAttribute('style');
+      else element.setAttribute('style', values[index]);
+    }), previous);
   }
-  const contrast = await page.evaluate(async ({ png, samples }) => {
-    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), char => char.charCodeAt(0))], { type: 'image/png' }));
-    const canvas = new OffscreenCanvas(image.width, image.height);
+  const { minimum, point, action } = await page.evaluate(async ({ png, bounds, ink, button }) => {
+    const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
-    const luminance = (r, g, b) => [r, g, b].reduce((total, value, index) => {
+    const luminance = (rgb) => rgb.reduce((total, value, index) => {
       const srgb = value / 255;
       const linear = srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
       return total + linear * [.2126, .7152, .0722][index];
     }, 0);
-    return samples.map(({ color, boxes }) => {
-      const foreground = luminance(...color.match(/\d+/g).map(Number));
-      let minimum = Infinity;
-      for (const { left, top, right, bottom } of boxes) {
-        const x = Math.floor(left);
-        const y = Math.floor(top);
-        const { data } = context.getImageData(x, y, Math.ceil(right) - x, Math.ceil(bottom) - y);
-        for (let index = 0; index < data.length; index += 4) {
-          const background = luminance(data[index], data[index + 1], data[index + 2]);
-          minimum = Math.min(minimum, (foreground + .05) / (background + .05));
-        }
+    const colorLuminance = (color) => luminance(color.match(/\d+/g).map(Number));
+    const ratio = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    const foreground = colorLuminance(ink[0]);
+    // Match the design sweep by excluding the rounded border and its highlight.
+    const x = Math.ceil(bounds.left + 10);
+    const y = Math.ceil(bounds.top + 10);
+    const w = Math.floor(bounds.right - 10) - x;
+    const h = Math.floor(bounds.bottom - 10) - y;
+    if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > image.width || y + h > image.height) {
+      throw new Error(`Painel fora da captura: ${JSON.stringify({ x, y, w, h })}`);
+    }
+    const { data } = context.getImageData(x, y, w, h);
+    let minimum = Infinity;
+    let point;
+    for (let index = 0; index < data.length; index += 4) {
+      const background = luminance([data[index], data[index + 1], data[index + 2]]);
+      const contrast = ratio(foreground, background);
+      if (contrast < minimum) {
+        minimum = contrast;
+        point = [x + (index / 4) % w, y + Math.floor(index / 4 / w)];
       }
-      return minimum;
-    });
-  }, { png: screenshot.toString('base64'), samples });
-  assert(contrast.every((ratio) => Number.isFinite(ratio) && ratio >= 4.5),
-    `${variant} ${width} px: título/cidade com contraste ${contrast.map((ratio) => ratio.toFixed(2)).join('/')}`);
-  console.log(`PASS contraste ${variant} ${width} px • título ${contrast[0].toFixed(2)}:1 • cidade ${contrast[1].toFixed(2)}:1`);
+    }
+    return { minimum, point, action: button ? ratio(...button.map(colorLuminance)) : null };
+  }, { png: screenshot.toString('base64'), bounds, ink, button });
+  assert(Number.isFinite(minimum) && minimum >= 4.5,
+    `${engine} ${mode} ${variant} ${width} px: painel com contraste ${minimum.toFixed(2)}:1`);
+  if (action !== null) assert(action >= 4.5, `Botão com contraste ${action.toFixed(2)}:1`);
+  console.log(`PASS contraste ${engine} ${mode} ${variant} ${width} px • painel ${minimum.toFixed(2)}:1 em (${point.join(', ')})${action === null ? '' : ` • ação ${action.toFixed(2)}:1`}`);
 }
