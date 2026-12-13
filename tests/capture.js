@@ -34,10 +34,15 @@ async function captureOverview(context, page, variant, width, mobile) {
 
   // Open at the final size so Chromium paints the fixed navigation in the initial layout.
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const heroMinHeight = await page.locator('.salon-hero').evaluate((hero) => getComputedStyle(hero).minHeight);
   const overview = await context.newPage();
   try {
     await overview.setViewportSize({ width, height });
     await overview.goto(page.url());
+    // Preserve the first fold as laid out in the original phone viewport.
+    await overview.locator('.salon-hero').evaluate((hero, minHeight) => {
+      hero.style.minHeight = minHeight;
+    }, heroMinHeight);
     await ready(overview, variant);
     await decodePagePhotos(overview);
     const bounds = await overview.evaluate(() => ({
