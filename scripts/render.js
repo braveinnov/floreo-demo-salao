@@ -146,7 +146,7 @@ function renderDemoTeam(team) {
   }).join('');
   return `<section class="salon-section salon-team">
     <h2>Quem vai te atender</h2>
-    <p>Esta seção chega às páginas dos salões numa próxima versão.</p>
+    <p>Esta seção é uma prévia e ainda não está nas páginas dos salões.</p>
     <ul class="salon-team__list">${cards}</ul>
   </section>`;
 }
