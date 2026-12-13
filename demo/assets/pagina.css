@@ -384,6 +384,7 @@ brave-booking { display: block; }
   }
 
   body:has(.salon-mobile-bar) { padding-block-end: var(--salon-mobile-nav); }
+  .salon-topbar__cta.salon-button { display: none; }
 
   .salon-mobile-bar {
     position: fixed;

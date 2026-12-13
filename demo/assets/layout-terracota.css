@@ -7,6 +7,81 @@
   text-wrap: balance;
 }
 
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  min-height: clamp(31rem, calc(100svh - 9rem - var(--salon-mobile-nav)), 44rem);
+  margin-block-start: 0;
+  overflow: hidden;
+  color: var(--salon-theme-hero-surface);
+  background: var(--salon-ink);
+}
+
+[data-direcao="terracota"] .salon-hero__media {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+[data-direcao="terracota"] .salon-hero__cover {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-position: 47% center;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg, rgb(38 25 21 / 96%) 0%, rgb(38 25 21 / 90%) 25%, rgb(38 25 21 / 58%) 50%, transparent 85%);
+  content: "";
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: min(calc(100% - 2 * var(--salon-gutter)), var(--salon-width));
+  margin-inline: auto;
+  padding-block: 1.5rem 3rem;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__logo {
+  margin-block-end: auto;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) h1 {
+  margin-block-start: 2rem;
+  max-width: min(100%, 15ch);
+  font-size: clamp(2.85rem, 13vw, 4rem);
+  text-wrap: initial;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city {
+  color: inherit;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city::before {
+  color: inherit;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button {
+  border-color: var(--salon-theme-hero-surface);
+  color: var(--salon-accent);
+  background: var(--salon-theme-hero-surface);
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:is(:hover, :active) {
+  background: var(--salon-theme-hero-shape);
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:focus-visible {
+  outline-color: var(--salon-theme-hero-surface);
+}
+
 [data-direcao="terracota"] .salon-hero:not(:has(.salon-hero__cover)) {
   padding-inline: clamp(1.25rem, 3vw, 2.5rem);
   border-radius: .75rem;
@@ -25,8 +100,22 @@
 
 @media (min-width: 720px) {
   [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
-    grid-template-areas: "cover identity";
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: stretch;
+    min-height: clamp(34rem, calc(100svh - 7rem), 46rem);
+  }
+
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
+    background: linear-gradient(90deg, rgb(38 25 21 / 95%) 0%, rgb(38 25 21 / 89%) 30%, rgb(38 25 21 / 55%) 53%, transparent 90%);
+  }
+
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
+    width: min(calc(100% - clamp(5rem, 12vw, 9.5rem)), var(--salon-width));
+    padding-block: 2.5rem clamp(3rem, 7vw, 6rem);
+  }
+
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) h1 {
+    max-width: min(100%, 13ch);
+    font-size: clamp(3.15rem, 6.45vw, 5.5rem);
   }
 
   [data-direcao="terracota"] .salon-service h3 {
