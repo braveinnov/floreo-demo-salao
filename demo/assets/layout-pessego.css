@@ -61,6 +61,12 @@
   [data-direcao="pessego"] .salon-hero__cover { aspect-ratio: 305 / 200; }
 }
 
+@media (max-width: 420px) {
+  [data-direcao="pessego"][data-salao="minimo"] .salon-hero h1 {
+    font-size: clamp(2.375rem, 11vw, 2.75rem);
+  }
+}
+
 @media (min-width: 720px) {
   [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
