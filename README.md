@@ -6,7 +6,7 @@ Demonstração pública da página de agendamento de um salão no Floreo, com do
 
 - Oito páginas nas direções Terracota e Pêssego. Cada direção mostra o salão completo e o mínimo com a agenda aberta e fechada.
 - A página não mora aqui. O build lê a revisão do modelo «classico» no repositório público [`braveinnov/floreo-modelos`](https://github.com/braveinnov/floreo-modelos), fixada pelo SHA, confere o sha256 do `page.html` e do `form.json` e para se não baterem. Depois, ele só preenche os dados dos salões fictícios.
-- Toda página traz uma faixa de demonstração no topo e não é indexada pelos buscadores.
+- A página inicial apresenta a demonstração. As páginas dos salões usam `noindex`.
 
 ## O que não é
 
@@ -25,7 +25,7 @@ Em construção: o código e a publicação chegam por pull request, com revisã
 
 ## Gerar e testar
 
-Use Node.js 22. Rode `npm ci --ignore-scripts --no-audit --no-fund` e `scripts/build`. Abra `site/index.html` a partir de um servidor estático. A agenda usa o bundle público 2.8.5 com integridade verificada pelo navegador e responde pelo mock. O formulário é gerado do `form.json` fixado e o envio recebe uma resposta em memória. Os links de contato, rotas e redes voltam à faixa da demo.
+Use Node.js 22. Rode `npm ci --ignore-scripts --no-audit --no-fund` e `scripts/build`. Abra `site/index.html` a partir de um servidor estático. A agenda usa o bundle público 2.8.5 com integridade verificada pelo navegador e responde pelo mock. O formulário é gerado do `form.json` fixado e o envio recebe uma resposta em memória. Os links de contato, rotas e redes voltam ao topo da página pelo fragmento `#demo`.
 
 ```sh
 npm test

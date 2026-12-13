@@ -1,6 +1,5 @@
 import { defaultTreeAdapter as tree, parseFragment, serialize } from 'parse5';
 
-const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const widgetScript = 'https://cdn.braveinnov.com/brave-platform-ui-webcomponents/2.8.5/brave-booking.iife.js';
 const csp = [
   "default-src 'self'",
@@ -247,8 +246,7 @@ function document({ title, theme = 'minimo', direction, body, scripts = '' }) {
   ${directionStylesheet}
   ${scripts}
 </head>
-<body>
-  <p class="demo-banner" id="demo">${banner}</p>
+<body${direction ? ' id="demo"' : ''}>
   ${body}
 </body>
 </html>

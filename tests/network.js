@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { cdnScript, decodePagePhotos, pages, ready, withBrowser } from './browser.js';
 
-const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
+const removedBanner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const browserPhone = '11900000000';
 const captureDirectory = process.argv[2];
 if (captureDirectory) await mkdir(captureDirectory, { recursive: true });
@@ -216,7 +216,9 @@ await withBrowser(async (browser, baseURL) => {
       const loadedFonts = await page.evaluate(() =>
         [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family));
       for (const font of directionFonts[direction]) assert(loadedFonts.includes(font), `Fonte local não carregada: ${font}`);
-      assert.equal(await page.locator('#demo').textContent(), banner);
+      assert.equal(await page.locator('body#demo').count(), 1);
+      assert.equal(await page.getByText(removedBanner, { exact: true }).count(), 0);
+      assert(await page.locator('a[href="#demo"]').count() > 0, 'A página precisa manter os links para #demo.');
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
       const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
       assert.deepEqual(policy.split(';').map((directive) => directive.trim()), expectedCsp);
