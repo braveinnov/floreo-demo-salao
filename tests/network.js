@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { cdnScript, decodePagePhotos, pages, ready, withBrowser } from './browser.js';
 
+const variants = ['index', ...pages];
 const removedBanner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const browserPhone = '11900000000';
 const captureDirectory = process.argv[2];
@@ -30,7 +31,7 @@ function record(message, ...values) {
   console.log(message, ...values);
 }
 
-async function verifyLinks(page) {
+async function verifyLinks(page, destinations = []) {
   const current = new URL(page.url());
   const links = await page.locator('a').evaluateAll((anchors) => anchors.map((anchor) => ({
     href: anchor.getAttribute('href'),
@@ -38,13 +39,16 @@ async function verifyLinks(page) {
     target: Boolean(document.getElementById(anchor.hash.slice(1))),
   })));
   assert(links.length > 0, 'Página sem links');
+  const remaining = new Set(destinations);
   for (const { href, resolved, target } of links) {
     assert(href && resolved, 'Link sem destino');
     const url = new URL(resolved);
-    assert(url.origin === current.origin && url.pathname === current.pathname &&
-      url.search === current.search && target, `Link sai da página: ${resolved}`);
+    const samePage = url.origin === current.origin && url.pathname === current.pathname &&
+      url.search === current.search && target;
+    assert(samePage || remaining.delete(resolved), `Destino inesperado: ${resolved}`);
     record('LINK', href, 'PASS');
   }
+  assert.deepEqual([...remaining], [], 'Faltam destinos de agendamento na home');
 }
 
 async function verifyFullWidth(button) {
@@ -59,7 +63,13 @@ async function verifyFullWidth(button) {
   assert(size.difference < 1, 'O botão principal deve preencher a largura do componente.');
 }
 
-async function exerciseBooking(page, salon, direction) {
+async function verifyBookingDuration(widget, minutes, summary = false) {
+  const duration = widget.locator(summary ? 'bui-card.summary small' : 'header small');
+  assert.match(await duration.textContent(), new RegExp(`^${minutes} minutos ·`));
+  record('DURAÇÃO', minutes, summary ? 'resumo' : 'topo', 'PASS');
+}
+
+async function exerciseBooking(page, salon, minutes) {
   const status = page.locator('#tpl-calendar + p[role="status"]');
   assert.equal(await status.count(), 1);
   assert.equal(await status.textContent(), '');
@@ -88,9 +98,11 @@ async function exerciseBooking(page, salon, direction) {
   assert.equal(await script.getAttribute('crossorigin'), 'anonymous');
   assert.equal(await script.getAttribute('defer'), '');
 
+  await verifyBookingDuration(widget, minutes);
   await verifyFullWidth(widget.locator('bui-button.primary'));
   await widget.getByRole('radio').first().click();
   await widget.getByRole('button', { name: 'Continuar' }).click();
+  await verifyBookingDuration(widget, minutes, true);
   const optIn = widget.locator('#whatsapp-messages');
   const required = widget.locator('#lgpd');
   assert.equal(await required.evaluate((element) => element.checked), false);
@@ -151,10 +163,11 @@ await withBrowser(async (browser, baseURL) => {
   let completed = 0;
   const failures = [];
   const base = new URL(baseURL);
-  for (const variant of pages) {
+  for (const variant of variants) {
     record('PÁGINA', variant);
     const pageURL = `${baseURL}${variant}.html`;
     const [direction, salon] = variant.split('-');
+    const home = variant === 'index';
     const open = variant.endsWith('-aberta');
     const problems = [];
     const context = await browser.newContext({
@@ -172,7 +185,8 @@ await withBrowser(async (browser, baseURL) => {
       if (open && url.protocol === 'data:' && request.resourceType() === 'fetch') return true;
       if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return false;
       if (request.isNavigationRequest()) return request.url() === pageURL;
-      return ['stylesheet', 'script', 'image', 'font'].includes(request.resourceType());
+      const type = request.resourceType();
+      return ['stylesheet', 'image', 'font'].includes(type) || (!home && type === 'script');
     }
 
     await context.route('**/*', async (route) => {
@@ -226,80 +240,99 @@ await withBrowser(async (browser, baseURL) => {
         }
       });
       await page.goto(pageURL);
-      await ready(page, variant);
-      assert.equal(await page.locator('html').getAttribute('data-direcao'), direction);
-      const loadedFonts = await page.evaluate(() =>
-        [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family));
-      for (const font of directionFonts[direction]) assert(loadedFonts.includes(font), `Fonte local não carregada: ${font}`);
-      assert.equal(await page.locator('body#demo').count(), 1);
-      assert.equal(await page.getByText(removedBanner, { exact: true }).count(), 0);
-      assert(await page.locator('a[href="#demo"]').count() > 0, 'A página precisa manter os links para #demo.');
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
       const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
       assert.deepEqual(policy.split(';').map((directive) => directive.trim()), expectedCsp);
       record('CSP', policy);
       for (const exception of cspExceptions) record('EXCEÇÃO CSP', exception);
-      await verifyLinks(page);
-      const teamPreview = salon === 'completo' && direction === 'pessego';
-      const spaceDetail = salon === 'completo' && direction === 'terracota';
-      assert.equal(await page.locator('.salon-hero__cover--secondary').count(), Number(teamPreview));
-      assert.equal(await page.locator('.salon-team').count(), Number(teamPreview));
-      assert.equal(await page.locator('[data-brave-slot="business-team"], [data-brave-if="business-team"]').count(), 0);
-      assert.equal(await page.locator('.salon-about__photo[loading="lazy"]').count(), Number(spaceDetail));
-      assert.equal(await page.locator('.salon-service img').count(), 0);
-      if (teamPreview) {
-        assert.equal(await page.locator('#tpl-sobre + .salon-team + #tpl-onde').count(), 1);
-        assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
-        assert.equal(await page.locator('.salon-team').getByText('Prévia', { exact: true }).count(), 0);
-        assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção é uma prévia e ainda não está nas páginas dos salões.');
-      }
-      await decodePagePhotos(page);
-      const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
-      if (salon === 'completo' && open) {
-        assert.equal(await longService.count(), 1);
-        assert.equal(await longService.getAttribute('href'), '#demo');
-        const service = await longService.locator('..').locator('h3').textContent();
-        assert.equal(service, 'Progressiva');
-        record('TEXTO DA DEMO', `Olá! Vim pela sua página e quero combinar um horário de ${service}.`);
+      if (home) {
+        assert.equal(await page.locator('script').count(), 0, 'A home deve ser estática');
+        await page.evaluate(() => document.fonts.ready);
+        await decodePagePhotos(page);
+        await verifyLinks(page, pages.map((name) => new URL(`${name}.html`, base).href));
       } else {
-        assert.equal(await longService.count(), 0);
-      }
-      if (salon === 'minimo') assert.equal(await page.getByText('a partir de R$').count(), 0);
-      if (open) {
-        const single = salon === 'minimo';
-        const selectedName = single ? 'Corte masculino' : 'Escova';
-        const calendar = page.locator('#tpl-calendar');
-        assert.equal(await calendar.isHidden(), !single);
-        await page.locator('.salon-mobile-bar a[href="#tpl-booking"]').click();
-        assert.equal(new URL(page.url()).hash, '#tpl-booking');
-        assert.equal(await calendar.isHidden(), !single);
-        const switchService = page.getByRole('link', { name: 'Trocar serviço' });
-        const action = page.getByRole('link', { name: `Ver horários — ${selectedName}` });
-        if (single) {
-          assert.equal(await action.count(), 0);
-          assert.equal(await switchService.count(), 0);
-          assert.equal(await page.locator('.salon-booking__choice').textContent(), selectedName);
-        } else {
-          const target = await action.getAttribute('href');
-          assert.match(target, /^#tpl-service-\d+$/);
-          await action.click();
-          assert.equal(new URL(page.url()).hash, target);
-          assert.equal(await page.locator(target).textContent(), selectedName);
-          await switchService.click();
-          assert.equal(new URL(page.url()).hash, '#tpl-booking');
-          assert.equal(await calendar.isHidden(), true);
-          await action.click();
+        await ready(page, variant);
+        assert.equal(await page.locator('html').getAttribute('data-direcao'), direction);
+        const loadedFonts = await page.evaluate(() =>
+          [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family));
+        for (const font of directionFonts[direction]) assert(loadedFonts.includes(font), `Fonte local não carregada: ${font}`);
+        assert.equal(await page.locator('body#demo').count(), 1);
+        assert.equal(await page.getByText(removedBanner, { exact: true }).count(), 0);
+        assert(await page.locator('a[href="#demo"]').count() > 0, 'A página precisa manter os links para #demo.');
+        await verifyLinks(page);
+        const teamPreview = salon === 'completo' && direction === 'pessego';
+        const spaceDetail = salon === 'completo' && direction === 'terracota';
+        assert.equal(await page.locator('.salon-hero__cover--secondary').count(), Number(teamPreview));
+        assert.equal(await page.locator('.salon-team').count(), Number(teamPreview));
+        assert.equal(await page.locator('[data-brave-slot="business-team"], [data-brave-if="business-team"]').count(), 0);
+        assert.equal(await page.locator('.salon-about__photo[loading="lazy"]').count(), Number(spaceDetail));
+        assert.equal(await page.locator('.salon-service img').count(), 0);
+        if (teamPreview) {
+          assert.equal(await page.locator('#tpl-sobre + .salon-team + #tpl-onde').count(), 1);
+          assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
+          assert.equal(await page.locator('.salon-team').getByText('Prévia', { exact: true }).count(), 0);
+          assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção é uma prévia e ainda não está nas páginas dos salões.');
         }
-        await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
-        await exerciseBooking(page, salon, direction);
-      } else {
-        const panels = await page.locator('main > section').evaluateAll((sections) =>
-          sections.slice(0, 2).map((section) => section.id));
-        assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
-        assert.equal(await page.locator('.salon-service a').count(), 0);
-        await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
-        assert.equal(new URL(page.url()).hash, '#tpl-request');
-        await exerciseForm(page);
+        await decodePagePhotos(page);
+        const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
+        if (salon === 'completo' && open) {
+          assert.equal(await longService.count(), 1);
+          assert.equal(await longService.getAttribute('href'), '#demo');
+          const service = await longService.locator('..').locator('h3').textContent();
+          assert.equal(service, 'Progressiva');
+          record('TEXTO DA DEMO', `Olá! Vim pela sua página e quero combinar um horário de ${service}.`);
+        } else {
+          assert.equal(await longService.count(), 0);
+        }
+        if (salon === 'minimo') assert.equal(await page.getByText('a partir de R$').count(), 0);
+        if (open) {
+          const single = salon === 'minimo';
+          const selectedName = single ? 'Corte masculino' : 'Escova';
+          const calendar = page.locator('#tpl-calendar');
+          assert.equal(await calendar.isHidden(), !single);
+          await page.locator('.salon-mobile-bar a[href="#tpl-booking"]').click();
+          assert.equal(new URL(page.url()).hash, '#tpl-booking');
+          assert.equal(await calendar.isHidden(), !single);
+          const switchService = page.getByRole('link', { name: 'Trocar serviço' });
+          const action = page.getByRole('link', { name: `Ver horários — ${selectedName}` });
+          if (single) {
+            assert.equal(await action.count(), 0);
+            assert.equal(await switchService.count(), 0);
+            assert.equal(await page.locator('.salon-booking__choice').textContent(), selectedName);
+          } else {
+            const target = await action.getAttribute('href');
+            assert.match(target, /^#tpl-service-\d+$/);
+            await action.click();
+            assert.equal(new URL(page.url()).hash, target);
+            assert.equal(await page.locator(target).textContent(), selectedName);
+            await switchService.click();
+            assert.equal(new URL(page.url()).hash, '#tpl-booking');
+            assert.equal(await calendar.isHidden(), true);
+            await action.click();
+          }
+          await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+          await exerciseBooking(page, salon, single ? 30 : 45);
+          if (!single) {
+            for (const [name, minutes] of [['Hidratação', 45], ['Design de sobrancelha', 30]]) {
+              await switchService.click();
+              await page.getByRole('link', { name: `Ver horários — ${name}` }).click();
+              const widget = calendar.locator('brave-booking');
+              await widget.getByRole('radio').first().waitFor({ timeout: 15_000 });
+              await verifyBookingDuration(widget, minutes);
+              await widget.getByRole('radio').first().click();
+              await widget.getByRole('button', { name: 'Continuar' }).click();
+              await verifyBookingDuration(widget, minutes, true);
+            }
+          }
+        } else {
+          const panels = await page.locator('main > section').evaluateAll((sections) =>
+            sections.slice(0, 2).map((section) => section.id));
+          assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
+          assert.equal(await page.locator('.salon-service a').count(), 0);
+          await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
+          assert.equal(new URL(page.url()).hash, '#tpl-request');
+          await exerciseForm(page);
+        }
       }
       await page.waitForLoadState('networkidle');
     } catch (error) {
@@ -312,5 +345,5 @@ await withBrowser(async (browser, baseURL) => {
   }
   assert.equal(requests, completed, 'Cada requisição deve ter um resultado');
   assert.deepEqual(failures, [], 'Todas as páginas devem passar na prova de rede');
-  record(`PASS ${pages.length} páginas | ${completed} requisições respondidas | 0 links saindo da página | 0 violações de CSP`);
+  record(`PASS ${variants.length} páginas | ${completed} requisições respondidas | 0 destinos inesperados | 0 violações de CSP`);
 });
