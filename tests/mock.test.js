@@ -70,16 +70,23 @@ test('horários respeitam antecedência, o expediente, os três blocos e a janel
   assert.deepEqual((await beyond.json()).times, []);
 });
 
-test('o pedido requer LGPD e repetições devolvem o mesmo jobId', async () => {
-  const transport = createMockBookingTransport(config);
-  const submit = (lgpd) => transport(`${formUrl}/submissions`, {
+test('só um novo 202 aceito avisa a página; rejeições e dedupe não avisam', async () => {
+  const onAccepted = test.mock.fn();
+  const transport = createMockBookingTransport({ ...config, onAccepted });
+  const submit = (lgpd, externalId = 'demo-1') => transport(`${formUrl}/submissions`, {
     method: 'POST',
-    body: JSON.stringify({ externalId: 'demo-1', formVersion: 1, rawData: { consents: { lgpd } } }),
+    body: JSON.stringify({ externalId, formVersion: 1, rawData: { consents: { lgpd } } }),
   });
   const missing = await submit(false);
   assert.equal(missing.status, 422);
   assert.equal((await missing.json()).error, 'consent-required');
+  const invalid = await submit(true, '');
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error, 'invalid-external-id');
+  await assert.rejects(transport(`${formUrl}/submissions`, { method: 'POST', body: '{' }), SyntaxError);
+  assert.equal(onAccepted.mock.callCount(), 0);
   const created = await submit(true);
+  assert.equal(onAccepted.mock.callCount(), 1);
   assert.equal(created.status, 202);
   const receipt = await created.json();
   assert.deepEqual(Object.keys(receipt).sort(), ['batchId', 'eventId', 'idempotent', 'jobId', 'status', 'submissionId']);
@@ -91,4 +98,6 @@ test('o pedido requer LGPD e repetições devolvem o mesmo jobId', async () => {
   assert.equal(deduped.jobId, receipt.jobId);
   assert.equal(deduped.status, 'deduped');
   assert.equal(deduped.idempotent, true);
+  assert.equal(deduped.submissionId, receipt.submissionId);
+  assert.equal(onAccepted.mock.callCount(), 1);
 });

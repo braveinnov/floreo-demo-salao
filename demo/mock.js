@@ -42,7 +42,7 @@ function availability({ calendarId, appointmentMinutes, hours }, url, now) {
 }
 
 export function createMockBookingTransport(config, now = new Date()) {
-  const { salonName, calendarId, formId } = config;
+  const { salonName, calendarId, formId, onAccepted } = config;
   const formPath = `/ws/public/forms/${encodeURIComponent(formId)}`;
   const timesPath = `/ws/public/booking/${encodeURIComponent(calendarId)}/times`;
   const submissionPath = `${formPath}/submissions`;
@@ -93,7 +93,10 @@ export function createMockBookingTransport(config, now = new Date()) {
       status: previous ? 'deduped' : 'queued',
       submissionId: previous?.submissionId ?? String(100 + jobId),
     };
-    if (!previous) receipts.set(submission.externalId, receipt);
+    if (!previous) {
+      receipts.set(submission.externalId, receipt);
+      onAccepted?.();
+    }
     return Response.json(receipt, { status: 202 });
   };
 }

@@ -1,0 +1,87 @@
+[data-direcao="terracota"] {
+  --salon-surface: #FFFAF2;
+  --salon-line: #E1D3C4;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  min-block-size: clamp(24rem, calc(18.6rem + 27vw), 42rem);
+  background: #281915;
+  color: #FFFAF2;
+}
+
+[data-direcao="terracota"] .salon-hero__media {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+}
+
+[data-direcao="terracota"] .salon-hero__cover {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 52% 50%;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(38 25 21 / 9%) 0%, rgb(38 25 21 / 21%) 35%, rgb(38 25 21 / 78%) 55%, rgb(38 25 21 / 92%) 74%, rgb(38 25 21 / 96%) 100%);
+  content: "";
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
+  padding-block: var(--salon-title-space) clamp(1.5rem, calc(1rem + 2.5vw), 4rem);
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city { color: inherit; }
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button {
+  border-color: #FFFAF2;
+  background: #FFFAF2;
+  color: #763E54;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:is(:hover, :active) {
+  border-color: #F4E5D4;
+  background: #F4E5D4;
+}
+
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button:focus-visible {
+  box-shadow: 0 0 0 2px #FFFAF2;
+  outline-color: #763E54;
+}
+
+.salon-about__photo {
+  display: block;
+  inline-size: min(100%, 380px);
+  block-size: auto;
+  aspect-ratio: 3 / 2;
+  margin-block-start: var(--salon-content-space);
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
+    background: linear-gradient(90deg, rgb(38 25 21 / 91%) 0%, rgb(38 25 21 / 82%) 40%, rgb(38 25 21 / 72%) 54%, rgb(38 25 21 / 24%) 72%, rgb(38 25 21 / 13%) 100%);
+  }
+
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(40%, 380px));
+    grid-template-areas: "title photo" "copy photo";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: var(--salon-content-space);
+  }
+
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) h2 { grid-area: title; }
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) p { grid-area: copy; }
+  [data-direcao="terracota"] .salon-about__photo { grid-area: photo; margin-block-start: 0; }
+}

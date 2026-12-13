@@ -6,6 +6,8 @@
   "address": "Rua das Hortênsias, 210, sala 3 — Jardim Primavera",
   "logo": "estudio-mare-mansa-logo.png",
   "cover": "estudio-mare-mansa-capa.webp",
+  "coverSecondary": "estudio-mare-mansa-segundo-arco.webp",
+  "aboutImage": "estudio-mare-mansa-detalhe.webp",
   "socials": [
     {
       "network": "instagram",
@@ -21,6 +23,14 @@
     }
   ],
   "appointmentMinutes": 60,
+  "team": [
+    {
+      "name": "Marina",
+      "specialty": "Cabelo, unhas e sobrancelhas",
+      "bio": "Faço cabelo, unhas e sobrancelhas há 12 anos, sempre com hora marcada.",
+      "portrait": "marina-retrato.webp"
+    }
+  ],
   "services": [
     {
       "id": "corte-feminino",

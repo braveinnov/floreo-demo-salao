@@ -1,0 +1,92 @@
+[data-direcao="pessego"] {
+  --salon-heading-size: clamp(2.25rem, calc(1.8rem + 2.25vw), 4.5rem);
+  --salon-hero-leading: 1.05;
+  --salon-hero-measure: 18ch;
+  --salon-button-radius: 100vmax;
+  --salon-surface: #FFFCF8;
+  --salon-line: #E6D5CC;
+  --salon-theme-hero-surface: #F8E9DF;
+  --salon-arch: 48% 48% 12px 12px / 42% 42% 12px 12px;
+}
+
+[data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
+  --salon-arch-offset: 8px;
+  --salon-arch-max: 400px;
+  display: grid;
+  grid-template-areas: "media" "identity";
+  align-items: center;
+  gap: clamp(16px, calc(13px + .8vw), 20px);
+  inline-size: min(calc(100% - 2 * var(--salon-gutter)), var(--salon-width));
+  margin-inline: auto;
+  padding-block: var(--salon-content-space);
+  background: transparent;
+}
+
+[data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
+  grid-area: identity;
+  inline-size: 100%;
+  padding: 0;
+}
+
+[data-direcao="pessego"] .salon-hero__media {
+  grid-area: media;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(.5rem, 1.4vw, 1rem);
+  inline-size: min(100%, var(--salon-arch-max));
+  padding-inline-end: var(--salon-arch-offset);
+  padding-block-end: var(--salon-arch-offset);
+  isolation: isolate;
+}
+
+[data-direcao="pessego"] .salon-hero__media:has(.salon-hero__cover--secondary) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+}
+
+[data-direcao="pessego"] .salon-hero__media::before {
+  z-index: -1;
+  grid-area: 1 / 1;
+  align-self: stretch;
+  border-radius: var(--salon-arch);
+  background: var(--salon-theme-hero-shape);
+  transform: translate(var(--salon-arch-offset), var(--salon-arch-offset));
+  content: "";
+}
+
+[data-direcao="pessego"] .salon-hero__cover {
+  grid-area: 1 / 1;
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--salon-arch);
+  object-fit: cover;
+  object-position: 50% 52%;
+}
+
+[data-direcao="pessego"] .salon-hero__cover--secondary {
+  grid-column: 2;
+  aspect-ratio: 4 / 5;
+  object-position: 50% 44%;
+}
+
+@media (min-width: 600px) {
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) { --salon-arch-max: 440px; }
+}
+
+@media (min-width: 768px) {
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
+    --salon-arch-max: 600px;
+    --salon-arch-offset: 12px;
+    grid-template-areas: "identity media";
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: var(--salon-content-space);
+    padding-block: var(--salon-hero-space);
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  }
+}

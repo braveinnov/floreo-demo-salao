@@ -1,6 +1,5 @@
 import { defaultTreeAdapter as tree, parseFragment, serialize } from 'parse5';
 
-const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const widgetScript = 'https://cdn.braveinnov.com/brave-platform-ui-webcomponents/2.8.5/brave-booking.iife.js';
 const csp = [
   "default-src 'self'",
@@ -19,6 +18,11 @@ const networkLabels = new Map([
   ['tiktok', 'TikTok'],
   ['site', 'Site'],
 ]);
+const localImage = /^[a-z0-9-]+\.(?:webp|png)$/;
+export const directions = [
+  { slug: 'terracota', label: 'Terracota' },
+  { slug: 'pessego', label: 'Pêssego' },
+];
 const integerBetween = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 export function validateSalon(salon) {
@@ -40,6 +44,17 @@ export function validateSalon(salon) {
   }
   if (salon.socials?.some(({ network, href }) => !networkLabels.has(network) || new URL(href).protocol !== 'https:')) {
     throw new Error(`${salon.slug}: rede social inválida.`);
+  }
+  if (salon.coverSecondary !== undefined && (!salon.cover || !localImage.test(salon.coverSecondary))) {
+    throw new Error(`${salon.slug}: segunda capa inválida.`);
+  }
+  if (salon.aboutImage !== undefined && (!salon.about || !localImage.test(salon.aboutImage))) {
+    throw new Error(`${salon.slug}: imagem do espaço inválida.`);
+  }
+  if (salon.team !== undefined && (!Array.isArray(salon.team) || salon.team.some(({ name, specialty, bio, portrait }) =>
+    [name, specialty, bio].some((value) => typeof value !== 'string' || !value.trim()) ||
+    (portrait !== undefined && (typeof portrait !== 'string' || !localImage.test(portrait)))))) {
+    throw new Error(`${salon.slug}: dados da prévia de equipe inválidos.`);
   }
 }
 
@@ -72,17 +87,21 @@ function price(cents) {
   return `a partir de R$ ${amount}`;
 }
 
-function serviceList(salon, open) {
-  return salon.services.map(({ id, name, durationMinutes, priceFromCents }) => {
-    const long = durationMinutes > salon.appointmentMinutes;
+function serviceList(services, open) {
+  return services.map(({ id, name, durationMinutes, priceFromCents, long, targetId }) => {
     const details = [duration(durationMinutes)];
     if (priceFromCents !== undefined) details.push(price(priceFromCents));
-    const label = long ? 'Combinar pelo WhatsApp' : open ? 'Ver horários' : 'Pedir horário';
-    const href = long ? '#demo' : open ? '#tpl-calendar' : '#demo-form';
+    const label = long ? 'Combinar pelo WhatsApp' : 'Ver horários';
+    const href = long ? '#demo' : `#${targetId}`;
+    const action = open
+      ? `<a class="salon-service__action" href="${href}" aria-label="${label} — ${escape(name)}">${label}<span class="salon-service__arrow" aria-hidden="true">→</span></a>`
+      : '';
     return `<li class="salon-service" data-service="${escape(id)}">
-      <h3>${escape(name)}</h3>
-      <p>${escape(details.join(' · '))}</p>
-      <a class="salon-link" href="${href}">${label}</a>
+      <div class="salon-service__details">
+        <h3>${escape(name)}</h3>
+        <p>${escape(details.join(' · '))}</p>
+      </div>
+      ${action}
     </li>`;
   }).join('');
 }
@@ -93,24 +112,57 @@ function renderForm({ fields }) {
     const inputType = { text: 'text', phone: 'tel', consent: 'checkbox' }[type];
     if (!inputType) throw new Error(`Tipo de campo desconhecido no formulário: ${type}`);
     const autocomplete = type === 'phone' ? 'tel' : id === 'name' ? 'name' : 'off';
-    const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${required ? ' required' : ''}>`;
-    return type === 'consent'
-      ? `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`
-      : `<label class="demo-form__field"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+    const help = id === 'service' ? ' aria-describedby="demo-form-service-help"' : '';
+    const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${help}${required ? ' required' : ''}>`;
+    if (type === 'consent') {
+      return `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`;
+    }
+    const field = `<label class="demo-form__field"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+    return help
+      ? `<div class="demo-form__field--wide">${field}<small class="demo-form__help" id="demo-form-service-help">Escreva o serviço. Por exemplo: corte e escova.</small></div>`
+      : field;
   }).join('');
   return `<form class="demo-form" id="demo-form" action="./demo/pedido" method="post">
     <div class="demo-form__fields">${controls}</div>
-    <button class="salon-button" type="submit">Pedir horário</button>
+    <button class="salon-button" type="submit">Enviar pedido</button>
     <p class="demo-form__status" role="status"></p>
   </form>`;
 }
 
-function fillModel(model, form, salon, open) {
+function renderDemoTeam(team) {
+  const cards = team.map(({ name, specialty, bio, portrait }) => {
+    const initials = name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0]).join('').toLocaleUpperCase('pt-BR');
+    const photo = portrait
+      ? `<img class="salon-team__portrait" src="./assets/${escape(portrait)}" alt="" loading="lazy" width="448" height="560">`
+      : `<span class="salon-team__portrait" aria-hidden="true">${escape(initials)}</span>`;
+    return `<li class="salon-team__card">
+      ${photo}
+      <div>
+        <h3>${escape(name)}</h3>
+        <p class="salon-team__specialty">${escape(specialty)}</p>
+        <p>${escape(bio)}</p>
+      </div>
+    </li>`;
+  }).join('');
+  return `<section class="salon-section salon-team">
+    <h2>Quem vai te atender</h2>
+    <p>Esta seção chega às páginas dos salões numa próxima versão.</p>
+    <ul class="salon-team__list">${cards}</ul>
+  </section>`;
+}
+
+function fillModel(model, form, salon, open, direction) {
   const fragment = parseFragment(model);
+  const services = salon.services.map((service, index) => ({
+    ...service,
+    long: service.durationMinutes > salon.appointmentMinutes,
+    targetId: `tpl-service-${index + 1}`,
+  }));
   const slots = {
     'business-name': salon.name,
     'business-city': salon.city,
     'business-cover': salon.cover,
+    'business-cover-secondary': direction.slug === 'pessego' && salon.coverSecondary,
     'business-logo': salon.logo,
     'business-about': salon.about,
     'business-address': salon.address,
@@ -118,7 +170,7 @@ function fillModel(model, form, salon, open) {
     'business-hours': salon.hours?.map(({ label }) => label).join('\n'),
     'business-whatsapp': salon.whatsapp,
     'business-socials': salon.socials?.length && salon.socials,
-    'business-services': salon.services.length && salon.services,
+    'business-services': services.length && services,
   };
   const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
 
@@ -138,27 +190,37 @@ function fillModel(model, form, salon, open) {
       if (node.childNodes?.length) throw new Error(`O slot ${slot} deve começar vazio.`);
       const value = slots[slot];
       if (node.tagName === 'img') {
-        if (!/^[a-z0-9-]+\.(?:webp|png)$/.test(value)) throw new Error(`Imagem inválida: ${value}`);
+        if (!localImage.test(value)) throw new Error(`Imagem inválida: ${value}`);
         setAttr(node, 'src', `./assets/${value}`);
         setAttr(node, 'alt', slot === 'business-cover' ? 'Interior ilustrativo do Estúdio Maré Mansa' : '');
       } else if (node.tagName === 'a') {
         setAttr(node, 'href', '#demo');
         tree.insertText(node, attr(node, 'aria-label'));
       } else if (slot === 'business-services') {
-        appendMarkup(node, serviceList(salon, open));
+        appendMarkup(node, serviceList(value, open));
       } else if (slot === 'business-socials') {
-        appendMarkup(node, value.map(({ network }) => `<li><a class="salon-link" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
+        appendMarkup(node, value.map(({ network }) => `<li><a href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
       } else {
         tree.insertText(node, value);
+        if (slot === 'business-about' && direction.slug === 'terracota' && salon.aboutImage) {
+          appendMarkup(node.parentNode, `<img class="salon-about__photo" src="./assets/${escape(salon.aboutImage)}" alt="Bancada e espelho do espaço ilustrado, com luz natural" loading="lazy" width="900" height="600">`);
+        }
       }
       return;
     }
 
+    if (attr(node, 'class') === 'salon-booking__choices') {
+      const choices = services.filter(({ long }) => !long).map(({ name, targetId }) =>
+        `<p class="salon-booking__choice" id="${targetId}" tabindex="-1">${escape(name)}</p>`);
+      appendMarkup(node, choices.join(''));
+      return;
+    }
     if (attr(node, 'data-brave-form') !== undefined) {
       appendMarkup(node, renderForm(form));
       return;
     }
     if (attr(node, 'data-brave-booking') !== undefined) {
+      appendMarkup(node.parentNode, '<p class="salon-booking__status" role="status"></p>');
       setAttr(node, 'data-demo-booking', JSON.stringify({
         salonName: salon.name,
         calendarId: `demo-${salon.slug}`,
@@ -171,53 +233,69 @@ function fillModel(model, form, salon, open) {
   }
 
   fill(fragment);
+  if (direction.slug === 'pessego' && salon.team?.length) {
+    const main = fragment.childNodes.find((node) => node.tagName === 'main');
+    const location = main.childNodes.find((node) => attr(node, 'id') === 'tpl-onde');
+    const [teamSection] = parseFragment(renderDemoTeam(salon.team)).childNodes;
+    tree.insertBefore(main, teamSection, location);
+  }
   return serialize(fragment);
 }
 
-function document({ title, theme = 'minimo', body, scripts = '' }) {
+function document({ title, theme = 'minimo', direction, body, scripts = '' }) {
+  const directionAttribute = direction ? ` data-direcao="${escape(direction.slug)}"` : '';
+  const themeSheet = direction ? `tema-${escape(direction.slug)}.css` : 'tema-salao.css';
+  const directionStylesheet = direction ? `<link rel="stylesheet" href="./assets/layout-${escape(direction.slug)}.css">` : '';
   return `<!doctype html>
-<html lang="pt-BR" data-salao="${escape(theme)}">
+<html lang="pt-BR" data-salao="${escape(theme)}"${directionAttribute}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <meta name="robots" content="noindex">
   <title>${escape(title)}</title>
-  <link rel="stylesheet" href="./assets/tema-salao.css">
+  <link rel="stylesheet" href="./assets/${themeSheet}">
   <link rel="stylesheet" href="./assets/pagina.css">
+  ${directionStylesheet}
   ${scripts}
 </head>
-<body>
-  <p class="demo-banner" id="demo">${banner}</p>
+<body${direction ? ' id="demo"' : ''}>
   ${body}
 </body>
 </html>
 `;
 }
 
-export function salonPage(model, form, salon, state) {
+export function salonPage(model, form, salon, state, direction) {
   const open = state === 'aberta';
   return document({
-    title: salon.name,
+    title: `${salon.name} · ${direction.label}`,
     theme: salon.slug,
-    body: fillModel(model, form, salon, open),
+    direction,
+    body: fillModel(model, form, salon, open, direction),
     scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
       : '<script type="module" src="./demo/form.js"></script>',
   });
 }
 
 export function indexPage(salons) {
-  const rows = salons.map(({ slug, name }) => `
-    <section class="demo-index__salon">
-      <h2>${escape(name)}</h2>
-      <a class="salon-button" href="./${slug}-aberta.html">Agenda aberta</a>
-      <a class="salon-button salon-button--outline" href="./${slug}-fechada.html">Agenda fechada</a>
-    </section>`).join('');
+  const rows = directions.map((direction) => {
+    const options = salons.map(({ slug, name }) => `
+      <div class="demo-index__salon">
+        <h3>${escape(name)}</h3>
+        <a class="salon-button" href="./${direction.slug}-${slug}-aberta.html">Agenda aberta</a>
+        <a class="salon-button salon-button--outline" href="./${direction.slug}-${slug}-fechada.html">Agenda fechada</a>
+      </div>`).join('');
+    return `<section class="demo-index__direction">
+      <h2>${escape(direction.label)}</h2>
+      ${options}
+    </section>`;
+  }).join('');
   return document({
     title: 'Demo de agendamento',
     body: `<main class="salon-shell demo-index">
       <h1>Demo de agendamento</h1>
-      <p>Escolha um salão e um estado da agenda. A capa e o logotipo são ilustrativos. As fotos de cada salão dependem do armazenamento.</p>
+      <p>Escolha uma direção visual, um salão e um estado da agenda. A capa e o logotipo são ilustrativos.</p>
       ${rows}
     </main>`,
   });
