@@ -78,11 +78,13 @@ function serviceList(salon, open) {
     const details = [duration(durationMinutes)];
     if (priceFromCents !== undefined) details.push(price(priceFromCents));
     const label = long ? 'Combinar pelo WhatsApp' : open ? 'Ver horários' : 'Pedir horário';
-    const href = long ? '#demo' : open ? '#tpl-calendar' : '#demo-form';
+    const href = long ? '#demo' : open ? '#tpl-calendar' : '#tpl-request';
     return `<li class="salon-service" data-service="${escape(id)}">
-      <h3>${escape(name)}</h3>
-      <p>${escape(details.join(' · '))}</p>
-      <a class="salon-link" href="${href}">${label}</a>
+      <div class="salon-service__details">
+        <h3>${escape(name)}</h3>
+        <p>${escape(details.join(' · '))}</p>
+      </div>
+      <a class="salon-service__action" href="${href}" aria-label="${label} — ${escape(name)}">${label}<span class="salon-service__arrow" aria-hidden="true">→</span></a>
     </li>`;
   }).join('');
 }
@@ -96,7 +98,7 @@ function renderForm({ fields }) {
     const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${required ? ' required' : ''}>`;
     return type === 'consent'
       ? `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`
-      : `<label class="demo-form__field"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+      : `<label class="demo-form__field${id === 'service' ? ' demo-form__field--wide' : ''}"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
   }).join('');
   return `<form class="demo-form" id="demo-form" action="./demo/pedido" method="post">
     <div class="demo-form__fields">${controls}</div>
@@ -147,7 +149,7 @@ function fillModel(model, form, salon, open) {
       } else if (slot === 'business-services') {
         appendMarkup(node, serviceList(salon, open));
       } else if (slot === 'business-socials') {
-        appendMarkup(node, value.map(({ network }) => `<li><a class="salon-link" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
+        appendMarkup(node, value.map(({ network }) => `<li><a class="salon-button salon-button--outline" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
       } else {
         tree.insertText(node, value);
       }
@@ -159,6 +161,8 @@ function fillModel(model, form, salon, open) {
       return;
     }
     if (attr(node, 'data-brave-booking') !== undefined) {
+      setAttr(node, 'hidden', '');
+      setAttr(node, 'tabindex', '-1');
       setAttr(node, 'data-demo-booking', JSON.stringify({
         salonName: salon.name,
         calendarId: `demo-${salon.slug}`,

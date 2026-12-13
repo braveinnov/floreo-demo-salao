@@ -221,8 +221,24 @@ await withBrowser(async (browser, baseURL) => {
         assert.equal(await longService.count(), 0);
         assert.equal(await page.getByText('a partir de R$').count(), 0);
       }
-      if (open) await exerciseBooking(page, salon);
-      else await exerciseForm(page);
+      if (open) {
+        assert.equal(await page.locator('#tpl-calendar').isHidden(), true);
+        await page.locator('.salon-hero a[href="#tpl-booking"]').click();
+        assert.equal(new URL(page.url()).hash, '#tpl-booking');
+        assert.equal(await page.locator('#tpl-calendar').isHidden(), true);
+        const firstService = page.getByRole('link', { name: 'Ver horários' }).first();
+        await firstService.click();
+        assert.equal(new URL(page.url()).hash, '#tpl-calendar');
+        await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+        await exerciseBooking(page, salon);
+      } else {
+        const panels = await page.locator('main > section').evaluateAll((sections) =>
+          sections.slice(0, 2).map((section) => section.id));
+        assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
+        await page.locator('.salon-service a[href="#tpl-request"]').first().click();
+        assert.equal(new URL(page.url()).hash, '#tpl-request');
+        await exerciseForm(page);
+      }
       await page.waitForLoadState('networkidle');
     } catch (error) {
       reject(error.stack ?? String(error));

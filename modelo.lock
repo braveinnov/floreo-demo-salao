@@ -1,8 +1,8 @@
 {
   "repo": "braveinnov/floreo-modelos",
-  "sha": "fdd19edf392f7998742325b93d9d663e991ea5ac",
+  "sha": "57d7e2dee382a4e3b8614784e61fd38f85b375ce",
   "files": {
-    "classico/page.html": "81a57961cb975c160123c2a66828f0b5c3d5165343b92970c7e0b363fdf38377",
+    "classico/page.html": "acb14c76ad01a6e4685bf0928d8da8bbe3bfb78d4f9714d13b0859e5ebaa6e9c",
     "classico/form.json": "4f145da1a227a632e3e79efa180e10d6004427adf1ef588e32fc1a232f3a2fa1"
   }
 }

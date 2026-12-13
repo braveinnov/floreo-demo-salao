@@ -54,7 +54,7 @@ export async function withBrowser(run) {
 
 export async function ready(page, variant) {
   if (variant.endsWith('-aberta')) {
-    await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+    await page.locator('#tpl-booking .salon-service').first().waitFor();
   } else {
     await page.locator('#demo-form input[name="name"]').waitFor();
   }
