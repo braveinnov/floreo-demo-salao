@@ -251,7 +251,7 @@ await withBrowser(async (browser, baseURL) => {
         assert.equal(await page.locator('#tpl-sobre + .salon-team + #tpl-onde').count(), 1);
         assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
         assert.equal(await page.locator('.salon-team').getByText('Prévia', { exact: true }).count(), 0);
-        assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção chega às páginas dos salões numa próxima versão.');
+        assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção é uma prévia e ainda não está nas páginas dos salões.');
       }
       await decodePagePhotos(page);
       const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
