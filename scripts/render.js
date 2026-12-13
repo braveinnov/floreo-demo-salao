@@ -242,7 +242,7 @@ function fillModel(model, form, salon, open, direction) {
   return serialize(fragment);
 }
 
-function document({ title, theme = 'minimo', direction, body, scripts = '' }) {
+function document({ title, theme = 'minimo', direction, body, scripts = '', stylesheet = 'pagina.css' }) {
   const directionAttribute = direction ? ` data-direcao="${escape(direction.slug)}"` : '';
   const themeSheet = direction ? `tema-${escape(direction.slug)}.css` : 'tema-salao.css';
   const directionStylesheet = direction ? `<link rel="stylesheet" href="./assets/layout-${escape(direction.slug)}.css">` : '';
@@ -255,7 +255,7 @@ function document({ title, theme = 'minimo', direction, body, scripts = '' }) {
   <meta name="robots" content="noindex">
   <title>${escape(title)}</title>
   <link rel="stylesheet" href="./assets/${themeSheet}">
-  <link rel="stylesheet" href="./assets/pagina.css">
+  <link rel="stylesheet" href="./assets/${stylesheet}">
   ${directionStylesheet}
   ${scripts}
 </head>
@@ -278,25 +278,120 @@ export function salonPage(model, form, salon, state, direction) {
   });
 }
 
+const homeSalons = {
+  completo: {
+    id: 'mare-mansa',
+    shortName: 'Maré Mansa',
+    description: 'Uma página com fotos, equipe e vários serviços.',
+    times: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00'],
+  },
+  minimo: {
+    id: 'navalha-mansa',
+    shortName: 'Navalha Mansa',
+    description: 'Uma página direta, com um só serviço e sem foto no topo.',
+    times: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
+  },
+};
+
+const homeDirections = {
+  terracota: 'Tons terrosos e títulos clássicos',
+  pessego: 'Cores suaves e títulos marcantes',
+};
+
+const homeCoverSizes = {
+  'terracota-completo': [832, 393],
+  'pessego-completo': [832, 392],
+  'terracota-minimo': [704, 332],
+  'pessego-minimo': [696, 328],
+};
+
+function homeCard(salon, direction) {
+  const { times } = homeSalons[salon.slug];
+  const page = `${direction.slug}-${salon.slug}`;
+  const [width, height] = homeCoverSizes[page];
+  const name = escape(`${salon.name} · ${direction.label}`);
+  return `<article class="home-card home-card--${direction.slug}">
+    <img src="./assets/home-${page}.webp" alt="" width="${width}" height="${height}" loading="lazy">
+    <div>
+      <h3>${escape(direction.label)}</h3>
+      <p>${homeDirections[direction.slug]}</p>
+    </div>
+    <div class="home-previews" aria-hidden="true">
+      <div class="home-times">${times.map((time) => `<span>${time}</span>`).join('')}</div>
+      <div class="home-form-preview">
+        <span>Nome *</span>
+        <span class="home-field"></span>
+        <span>WhatsApp *</span>
+        <span class="home-field"></span>
+      </div>
+    </div>
+    <div class="home-actions">
+      <a class="home-action home-action--primary" href="./${page}-aberta.html" aria-label="Agenda aberta · ${name}">Agenda aberta</a>
+      <a class="home-action home-action--outline" href="./${page}-fechada.html" aria-label="Agenda fechada · ${name}">Agenda fechada</a>
+    </div>
+  </article>`;
+}
+
 export function indexPage(salons) {
-  const rows = directions.map((direction) => {
-    const options = salons.map(({ slug, name }) => `
-      <div class="demo-index__salon">
-        <h3>${escape(name)}</h3>
-        <a class="salon-button" href="./${direction.slug}-${slug}-aberta.html">Agenda aberta</a>
-        <a class="salon-button salon-button--outline" href="./${direction.slug}-${slug}-fechada.html">Agenda fechada</a>
-      </div>`).join('');
-    return `<section class="demo-index__direction">
-      <h2>${escape(direction.label)}</h2>
-      ${options}
+  const studio = salons.find(({ slug }) => slug === 'completo');
+  const menu = salons.map(({ slug }) => {
+    const { id, shortName } = homeSalons[slug];
+    return `<a href="#${id}">${shortName} <span aria-hidden="true">↓</span></a>`;
+  }).join('\n');
+  const rows = salons.map((salon) => {
+    const { id, description } = homeSalons[salon.slug];
+    return `<section class="home-salon" data-salao="${salon.slug}" aria-labelledby="${id}">
+      <div>
+        <h2 id="${id}" tabindex="-1">${escape(salon.name)}</h2>
+        <p class="home-city">${escape(salon.city.replace(' — ', ', '))}</p>
+        <p>${description}</p>
+      </div>
+      <div class="home-cards">
+        ${directions.map((direction) => homeCard(salon, direction)).join('\n')}
+      </div>
     </section>`;
-  }).join('');
+  }).join('\n');
+
   return document({
     title: 'Demo de agendamento',
-    body: `<main class="salon-shell demo-index">
-      <h1>Demo de agendamento</h1>
-      <p>Escolha uma direção visual, um salão e um estado da agenda. A capa e o logotipo são ilustrativos.</p>
-      ${rows}
+    stylesheet: 'home.css',
+    body: `<div class="home-top">
+      <header class="home-header">
+        <div class="home-shell">
+          <span class="home-brand">Floreo</span>
+          <nav class="home-nav home-wide-nav" aria-label="Salões">${menu}</nav>
+          <details class="home-menu">
+            <summary>Menu <span aria-hidden="true">⌄</span></summary>
+            <nav class="home-nav" aria-label="Salões">${menu}</nav>
+          </details>
+        </div>
+      </header>
+      <div class="home-shell home-hero">
+        <div>
+          <p class="home-label">Demo de agendamento</p>
+          <h1>O site do seu salão, na prática</h1>
+          <p>Conheça dois salões, cada um em dois estilos de página, com a agenda aberta e com a agenda fechada.</p>
+        </div>
+        <figure>
+          <img src="./assets/${escape(studio.cover)}" alt="" width="1376" height="768">
+          <figcaption>${escape(studio.name)}</figcaption>
+        </figure>
+      </div>
+    </div>
+    <main class="home-shell">
+      <dl class="home-guide">
+        <div>
+          <dt>Agenda aberta</dt>
+          <dd>Escolha um horário livre. O salão confirma.</dd>
+        </div>
+        <div>
+          <dt>Agenda fechada</dt>
+          <dd>Envie o pedido. O salão responde pelo WhatsApp.</dd>
+        </div>
+      </dl>
+      <div class="home-salons">
+        ${rows}
+      </div>
     </main>`,
   });
 }
