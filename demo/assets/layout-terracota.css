@@ -60,12 +60,12 @@
   position: absolute;
   z-index: -1;
   grid-area: 1 / 1 / 3 / 2;
-  inset-block: -4rem -4.5rem;
+  inset-block: -7rem -6rem;
   inset-inline-start: max(calc((100% - 100vi) / 2), -10rem);
   inline-size: min(100vi, 55rem);
   background: rgb(38 25 21 / 78%);
-  mask-image: linear-gradient(90deg, transparent, #000 min(3vw, 2.5rem), #000 74%, transparent),
-    linear-gradient(180deg, transparent, #000 3.75rem, #000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 min(3vw, 2.5rem), #000 74%, rgb(0 0 0 / 58%) 86%, transparent),
+    linear-gradient(180deg, transparent, #000 6.75rem, #000 calc(100% - 5.5rem), transparent);
   mask-composite: intersect;
   content: "";
 }
@@ -216,4 +216,158 @@
   [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) h2 { grid-area: title; }
   [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) p { grid-area: copy; }
   [data-direcao="terracota"] .salon-about__photo { grid-area: photo; margin-block-start: 0; }
+}
+
+[data-direcao="terracota"] .salon-request .demo-form {
+  max-inline-size: none;
+  display: grid;
+  gap: var(--bui-space-16);
+}
+
+[data-direcao="terracota"] .demo-form__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-direcao="terracota"] .demo-form__group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-direcao="terracota"] .demo-form__group--contact {
+  padding-block-end: var(--bui-space-16);
+  border-block-end: 1px solid var(--salon-line);
+}
+
+[data-direcao="terracota"] .demo-form__group legend {
+  margin-block-end: var(--bui-space-8);
+  padding: 0;
+  color: var(--salon-ink);
+  font: var(--salon-display-weight) var(--salon-subtitle-size)/1.2 var(--salon-display);
+}
+
+[data-direcao="terracota"] .demo-form__group-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bui-space-12) var(--bui-space-16);
+}
+
+[data-direcao="terracota"] .demo-form .salon-form-note {
+  border-block-start: 1px solid var(--salon-line);
+  padding-block-start: var(--bui-space-12);
+  color: var(--salon-muted);
+  font-size: var(--salon-small-size);
+}
+
+[data-direcao="terracota"] .demo-form .salon-form-note a {
+  display: inline-block;
+  text-decoration: underline;
+}
+
+[data-direcao="terracota"] .salon-location {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "address" "hours" "contact";
+  gap: var(--salon-content-space);
+  padding: var(--salon-card-padding);
+  border: 1px solid var(--salon-line);
+  border-radius: var(--bui-radius-3);
+  background: var(--salon-surface);
+}
+
+[data-direcao="terracota"] .salon-visit__address { grid-area: address; }
+[data-direcao="terracota"] .salon-visit__hours { grid-area: hours; }
+[data-direcao="terracota"] .salon-visit__contact { grid-area: contact; }
+
+[data-direcao="terracota"] :is(.salon-visit__address, .salon-visit__hours, .salon-visit__contact) h3 {
+  margin: 0 0 var(--bui-space-12);
+}
+
+[data-direcao="terracota"] .salon-visit__hours,
+[data-direcao="terracota"] .salon-visit__contact {
+  padding-block-start: var(--salon-content-space);
+  border-block-start: 1px solid var(--salon-line);
+}
+
+[data-direcao="terracota"] .salon-visit__map { margin-block-start: var(--bui-space-8); }
+
+[data-direcao="terracota"] .salon-visit__schedule {
+  margin: 0;
+  color: var(--salon-muted);
+  font-size: var(--salon-small-size);
+}
+
+[data-direcao="terracota"] .salon-visit__schedule > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--bui-space-8);
+  padding-block: var(--bui-space-8);
+}
+
+[data-direcao="terracota"] .salon-visit__schedule > div + div { border-block-start: 1px solid var(--salon-line); }
+
+[data-direcao="terracota"] .salon-visit__schedule dd {
+  margin: 0;
+  color: var(--salon-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-direcao="terracota"] .salon-visit__contact .salon-contact { align-items: start; }
+[data-direcao="terracota"] .salon-visit__contact .salon-socials { flex-basis: 100%; }
+
+[data-direcao="terracota"] .salon-visit__contact:target:focus-visible { outline: none; }
+[data-direcao="terracota"] .salon-visit__contact:target:focus-visible h3 {
+  inline-size: fit-content;
+  outline: 2px solid var(--salon-accent);
+  outline-offset: 3px;
+}
+
+@media (min-width: 360px) {
+  [data-direcao="terracota"] .demo-form__group--preference .demo-form__group-fields {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: end;
+    column-gap: var(--bui-space-12);
+  }
+}
+
+@media (width < 768px) {
+  [data-direcao="terracota"] .salon-request .demo-form button { inline-size: 100%; }
+  [data-direcao="terracota"] body:has(.demo-form input:focus) .salon-mobile-bar { visibility: hidden; }
+}
+
+@media (min-width: 768px) {
+  [data-direcao="terracota"] .demo-form__group--contact .demo-form__group-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-direcao="terracota"] .salon-location {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "address hours" "contact hours";
+  }
+
+  [data-direcao="terracota"] .salon-visit__hours {
+    padding-block-start: 0;
+    padding-inline-start: var(--salon-content-space);
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--salon-line);
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-direcao="terracota"] .salon-request {
+    display: grid;
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 1.8fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "title form" "intro form";
+    gap: var(--bui-space-8) var(--salon-content-space);
+    align-items: start;
+  }
+
+  [data-direcao="terracota"] .salon-request h2 { grid-area: title; margin: 0; }
+  [data-direcao="terracota"] .salon-request__intro { grid-area: intro; }
+  [data-direcao="terracota"] .salon-request [data-brave-form] { grid-area: form; }
 }

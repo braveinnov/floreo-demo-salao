@@ -260,7 +260,7 @@ async function verifyLayout(page, variant, width) {
   const multiple = !variant.includes('-minimo-');
   const columns = terracota(variant) ? (width >= 768 ? 2 : 1) : (width < 600 ? 1 : width < 1024 ? 2 : 3);
   assert.equal(layout.services.columns, multiple ? columns : 1);
-  assert.equal(layout.location.columns, width < 600 ? 1 : 2);
+  assert.equal(layout.location.columns, width < (terracota(variant) ? 768 : 600) ? 1 : 2);
   if (width === 1024) assert(Math.abs(layout.h2Size - 33.92) < .03);
   if (layout.cover && variant.startsWith('terracota')) {
     assert.equal(layout.hero.left, 0);
@@ -421,6 +421,50 @@ async function captureTerracota(browser, baseURL) {
         assert.equal(new URL(page.url()).hash, '#tpl-booking');
         if (captures.has(width) && variant === 'terracota-completo-aberta') {
           await capture(page, `${variant}-servicos-${width}.png`);
+        }
+        const visit = page.locator('#tpl-onde');
+        assert.equal(await visit.locator('dl').evaluate(element => element.scrollWidth <= element.clientWidth + 1), true);
+        if (variant.endsWith('-fechada')) {
+          const form = page.locator('#demo-form');
+          const layout = await form.evaluate((element) => {
+            const day = element.querySelector('[name="day"]').getBoundingClientRect();
+            const period = element.querySelector('[name="period"]').getBoundingClientRect();
+            const submit = element.querySelector('button').getBoundingClientRect();
+            const inner = element.querySelector('.demo-form__fields').getBoundingClientRect();
+            return { paired: day.right <= period.left && Math.abs(day.top - period.top) < 1,
+              full: Math.abs(submit.width - inner.width) < 1 };
+          });
+          assert.equal(layout.paired, width >= 360);
+          assert.equal(layout.full, width < 768);
+          if (width === 375) {
+            await form.locator('input[name="name"]').focus();
+            assert.equal(await page.locator('.salon-mobile-bar').isHidden(), true);
+            await form.locator('input[name="name"]').blur();
+            assert.equal(await page.locator('.salon-mobile-bar').isVisible(), true);
+            console.log(`PASS barra fixa recua durante edição do pedido: ${variant}`);
+          }
+        }
+        if (captures.has(width)) {
+          const viewport = page.viewportSize();
+          const extra = variant.endsWith('-fechada') ? page.locator('#tpl-request') : visit;
+          const height = (await extra.boundingBox()).height;
+          await page.setViewportSize({ width, height: Math.max(viewport.height, Math.ceil(height + 100)) });
+          await extra.screenshot({ path: resolve(output, `${variant}-${variant.endsWith('-fechada') ? 'pedido' : 'visita'}-${width}.png`),
+            animations: 'disabled' });
+          await page.setViewportSize(viewport);
+        }
+        if (width === 375 && variant === 'terracota-completo-aberta') {
+          const interval = visit.locator('dd').first();
+          await interval.evaluate(element => element.textContent = '9h às 12h e 14h às 18h');
+          const bounds = await interval.evaluate(element => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const [line] = range.getClientRects();
+            return { lines: range.getClientRects().length, fits: line.right <= element.closest('dl').getBoundingClientRect().right + 1 };
+          });
+          assert.deepEqual(bounds, { lines: 1, fits: true });
+          await visit.screenshot({ path: resolve(output, 'terracota-visita-intervalo-teste-375.png'), animations: 'disabled' });
+          console.log('PASS intervalo de teste a 375 px: 9h às 12h e 14h às 18h cabe em uma linha');
         }
       }
     }
