@@ -238,6 +238,12 @@
   --salon-theme-accent: #763E54;
   --salon-theme-accent-hover: #5E3043;
   --salon-theme-tint: #F4E9ED;
+  --salon-glass-tint: #FFFAF2AD;
+  --salon-glass-solid: #FFFAF2;
+  --salon-glass-ink: #32231E;
+  --salon-glass-border: #FFFAF2B3;
+  --salon-glass-highlight: inset 0 1px 0 #FFFFFF80;
+  --salon-glass-blur: 18px;
 }
 
 brave-booking {

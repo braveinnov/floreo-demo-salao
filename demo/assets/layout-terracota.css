@@ -1,7 +1,8 @@
 [data-direcao="terracota"] {
   --salon-surface: #FFFAF2;
   --salon-line: #E1D3C4;
-  --terracota-cover-text: #FFFAF2;
+  --salon-card-border: #D8C7B8;
+  --salon-card-highlight: inset 0 1px 0 #FFF;
   --terracota-bar-height: calc(65px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -17,11 +18,19 @@
 }
 
 [data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__inner {
+  position: relative;
   min-block-size: clamp(3.375rem, calc(3.15rem + .8vw), 4rem);
   padding-inline: clamp(.75rem, 1.2vw, var(--bui-space-20));
+  border: 1px solid var(--salon-glass-border);
   border-radius: var(--bui-radius-3);
-  background: var(--salon-surface);
-  box-shadow: var(--salon-card-shadow);
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__menu nav {
+  inset-inline-end: 0;
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar :is(.salon-topbar__brand, nav a) {
+  color: var(--salon-glass-ink);
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
@@ -31,7 +40,7 @@
   align-items: end;
   min-block-size: 100svh;
   background: #281915;
-  color: var(--terracota-cover-text);
+  color: var(--salon-glass-ink);
 }
 
 [data-direcao="terracota"] .salon-hero__media {
@@ -49,37 +58,67 @@
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
-  position: relative;
-  isolation: isolate;
+  --salon-panel-padding: clamp(1rem, 2.1vw, 2rem);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: min(100%, 31rem) minmax(0, 1fr);
   padding-block: 6rem calc(var(--terracota-bar-height) + var(--bui-space-16));
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
-  position: absolute;
-  z-index: -1;
-  grid-area: 1 / 1 / 3 / 2;
-  inset-block: -7rem -6rem;
-  inset-inline-start: max(calc((100% - 100vi) / 2), -10rem);
-  inline-size: min(100vi, 55rem);
-  background: rgb(38 25 21 / 78%);
-  mask-image: linear-gradient(90deg, transparent, #000 min(3vw, 2.5rem), #000 74%, rgb(0 0 0 / 58%) 86%, transparent),
-    linear-gradient(180deg, transparent, #000 6.75rem, #000 calc(100% - 5.5rem), transparent);
-  mask-composite: intersect;
+  grid-area: 1 / 1 / 4 / 2;
+  border: 1px solid var(--salon-glass-border);
+  border-radius: var(--bui-radius-lg);
+  pointer-events: none;
   content: "";
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) :is(.salon-topbar__inner, .salon-mobile-bar),
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
+  background: var(--salon-glass-background, var(--salon-glass-solid));
+  color: var(--salon-glass-ink);
+  box-shadow: var(--salon-glass-highlight);
+  -webkit-backdrop-filter: var(--salon-glass-filter, none);
+  backdrop-filter: var(--salon-glass-filter, none);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-direcao="terracota"] {
+    --salon-glass-background: var(--salon-glass-tint);
+    --salon-glass-filter: blur(min(var(--salon-glass-blur), 24px));
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-direcao="terracota"] {
+    --salon-glass-background: var(--salon-glass-solid);
+    --salon-glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-direcao="terracota"] {
+    --salon-glass-background: var(--salon-glass-solid);
+    --salon-glass-filter: none;
+  }
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__logo { display: none; }
 
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) :is(h1, .salon-city, .salon-button--hero) {
+  position: relative;
+  margin-inline: var(--salon-panel-padding);
+}
+
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) h1 {
   grid-area: 1 / 1;
-  max-inline-size: min(100%, 11ch);
+  margin-block-start: var(--salon-panel-padding);
+  max-inline-size: 11ch;
   font-size: clamp(2.625rem, calc(2.05rem + 2.3vw), 5rem);
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city {
   grid-area: 2 / 1;
+  margin-block-end: var(--salon-panel-padding);
   color: inherit;
 }
 
@@ -96,8 +135,9 @@
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__services {
+  grid-area: 4 / 1 / 5 / -1;
   justify-self: center;
-  margin-block-start: clamp(2rem, 5vh, 3.5rem);
+  margin-block-start: var(--bui-space-16);
   padding-inline: var(--bui-space-16);
   border-radius: 999px;
   background: var(--salon-surface);
@@ -107,8 +147,23 @@
 
 [data-direcao="terracota"] .salon-hero__services span { font-size: 1.2em; }
 [data-direcao="terracota"] .salon-hero__services:hover { text-decoration: underline; }
-[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) :is(.salon-hero__services, .salon-button--hero):focus-visible {
-  outline-color: var(--terracota-cover-text);
+[data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__services:focus-visible {
+  outline-color: var(--salon-surface);
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-mobile-bar {
+  border-block-start-color: var(--salon-glass-border);
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-mobile-bar .salon-button--outline {
+  border-color: var(--salon-glass-ink);
+  color: var(--salon-glass-ink);
+}
+
+[data-direcao="terracota"] :is(.salon-service, .salon-location),
+[data-direcao="terracota"] .salon-request .demo-form {
+  border-color: var(--salon-card-border);
+  box-shadow: var(--salon-card-highlight);
 }
 
 [data-direcao="terracota"] .salon-services:not(:has(> :only-child)) {
@@ -182,7 +237,14 @@
     padding-block-end: clamp(1.5rem, 3.6vh, 3rem);
   }
 
-  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button--hero { margin-block-start: var(--bui-space-12); }
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-city {
+    margin-block-end: 0;
+  }
+
+  [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-button--hero {
+    grid-area: 3 / 1;
+    margin-block: var(--bui-space-12) var(--salon-panel-padding);
+  }
 
   [data-direcao="terracota"] .salon-services:not(:has(> :only-child)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -272,7 +334,7 @@
   grid-template-areas: "address" "hours" "contact";
   gap: var(--salon-content-space);
   padding: var(--salon-card-padding);
-  border: 1px solid var(--salon-line);
+  border: 1px solid var(--salon-card-border);
   border-radius: var(--bui-radius-3);
   background: var(--salon-surface);
 }
