@@ -5,8 +5,12 @@ import { decodePagePhotos, directions, pages, ready, withBrowser } from './brows
 
 const [output, selected] = process.argv.slice(2);
 const review = selected === 'revisao';
-const variants = review
-  ? pages.filter((variant) => variant.endsWith('-minimo-aberta') || variant.endsWith('-completo-fechada'))
+const responsive = selected === 'responsivo';
+const responsiveWidths = [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920];
+const variants = review || responsive
+  ? pages.filter((variant) => responsive
+    ? variant.endsWith('-completo-aberta') || variant.endsWith('-minimo-fechada')
+    : variant.endsWith('-minimo-aberta') || variant.endsWith('-completo-fechada'))
   : selected === 'completo' ? pages.filter((variant) => variant.includes('-completo-')) : pages;
 if (!output) throw new Error('Informe um diretório para as capturas.');
 await mkdir(output, { recursive: true });
@@ -57,8 +61,50 @@ async function captureOverview(context, page, variant, width, mobile) {
   }
 }
 
+async function verifyResponsive(page, width, variant, state) {
+  const result = await page.evaluate(() => {
+    const root = document.documentElement;
+    const brand = document.querySelector('.salon-topbar__brand');
+    const navigation = document.querySelector('.salon-topbar__nav');
+    return {
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+      brandOverflow: brand.scrollWidth > brand.clientWidth,
+      navigationBelowBrand: navigation.getBoundingClientRect().top >= brand.getBoundingClientRect().bottom,
+    };
+  });
+  assert(result.scrollWidth <= result.clientWidth, `${variant}: ${result.scrollWidth} > ${result.clientWidth} a ${width} px`);
+  if (width >= 600 && width <= 1024) {
+    assert.equal(result.brandOverflow, false, 'O nome precisa caber inteiro no cabeçalho.');
+    assert(result.navigationBelowBrand, 'A navegação precisa ficar abaixo do nome na faixa intermediária.');
+  }
+
+  const broken = await page.locator('.salon-button, .salon-service__action, .salon-booking__summary a, bui-button, button').evaluateAll((buttons) =>
+    buttons.filter((button) => {
+      if (!button.getClientRects().length || getComputedStyle(button).visibility === 'hidden') return false;
+      const bounds = button.getBoundingClientRect();
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const rects = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent.trim();
+        if (!text || node.parentElement?.closest('[aria-hidden="true"]')) continue;
+        const range = document.createRange();
+        const start = node.textContent.indexOf(text);
+        range.setStart(node, start);
+        range.setEnd(node, start + text.length);
+        rects.push(...range.getClientRects());
+      }
+      return new Set(rects.map((rect) => Math.round(rect.top))).size > 1 ||
+        rects.some((rect) => rect.left < bounds.left - 1 || rect.right > bounds.right + 1);
+    }).map((button) => button.textContent.trim()));
+  assert.deepEqual(broken, [], `${variant} a ${width} px: botão com quebra ou recorte`);
+  console.log(`PASS responsivo ${width} px ${variant} • ${state} • ${result.scrollWidth} <= ${result.clientWidth} • botões em uma linha`);
+}
+
 await withBrowser(async (browser, baseURL) => {
-  const sizes = selected ? [[390, 844]] : [[390, 844], [1280, 960], [360, 800]];
+  const sizes = responsive
+    ? [...responsiveWidths, 600, 720].sort((a, b) => a - b).map((width) => [width, width < 720 ? 844 : 960])
+    : selected ? [[390, 844]] : [[390, 844], [1280, 960], [360, 800]];
   for (const [width, height] of sizes) {
     const context = await browser.newContext({ viewport: { width, height } });
     try {
@@ -88,10 +134,16 @@ await withBrowser(async (browser, baseURL) => {
           assert.equal(second.label, 'WhatsApp');
           assert(first.fit && second.fit && first.right < second.left && second.right <= width && first.top === second.top);
         }
-        if (width !== 360) {
+        if (responsive) await verifyResponsive(page, width, variant, 'página inicial');
+        if (responsive ? responsiveWidths.includes(width) : width !== 360) {
           await captureOverview(context, page, variant, width, layout.mobile);
-        } else {
+        } else if (!responsive) {
           console.log(`PASS 360 px: ${variant}, os dois botões cabem na barra fixa`);
+        }
+        if (responsive && variant.endsWith('-aberta')) {
+          await page.getByRole('link', { name: 'Ver horários — Escova' }).click();
+          await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
+          await verifyResponsive(page, width, variant, 'agenda revelada');
         }
       }
     } finally {
@@ -99,7 +151,7 @@ await withBrowser(async (browser, baseURL) => {
     }
   }
 
-  if (selected === 'completo') return;
+  if (responsive || selected === 'completo') return;
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
