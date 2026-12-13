@@ -69,7 +69,7 @@ async function verifyBookingDuration(widget, minutes, summary = false) {
   record('DURAÇÃO', minutes, summary ? 'resumo' : 'topo', 'PASS');
 }
 
-async function exerciseBooking(page, salon, minutes) {
+async function exerciseBooking(page, salon, minutes, destinations) {
   const status = page.locator('#tpl-calendar + p[role="status"]');
   assert.equal(await status.count(), 1);
   assert.equal(await status.textContent(), '');
@@ -110,7 +110,7 @@ async function exerciseBooking(page, salon, minutes) {
   assert.match(await required.textContent(), new RegExp(`Autorizo ${config.salonName} a usar meu nome e meu WhatsApp para cuidar deste agendamento\\.`));
   assert.match(await optIn.textContent(), new RegExp(`Aceito receber mensagens de ${config.salonName} pelo WhatsApp sobre o meu horário\\.`));
   assert.equal((await widget.locator('.consent-version').textContent()).trim(), 'versão 1 de 07/12/2026');
-  await verifyLinks(page);
+  await verifyLinks(page, destinations);
 
   const serviceAnchor = new URL(page.url()).hash;
   await widget.getByRole('link', { name: 'Privacidade' }).click();
@@ -259,8 +259,31 @@ await withBrowser(async (browser, baseURL) => {
         assert.equal(await page.locator('body#demo').count(), 1);
         assert.equal(await page.getByText(removedBanner, { exact: true }).count(), 0);
         assert(await page.locator('a[href="#demo"]').count() > 0, 'A página precisa manter os links para #demo.');
-        await verifyLinks(page);
+        const destinations = direction === 'terracota' && salon === 'completo'
+          ? ['https://www.google.com/maps/search/?api=1&query=Campinas%2C+SP']
+          : [];
+        await verifyLinks(page, destinations);
         if (direction === 'terracota') {
+          const visit = page.locator('#tpl-onde');
+          for (const name of ['Endereço', 'Horário de atendimento', 'Contato']) {
+            assert.equal(await visit.getByRole('heading', { name, exact: true }).count(), 1);
+          }
+          assert.equal(await visit.locator('section#tpl-contato').count(), 1);
+          const schedule = await visit.locator('.salon-visit__schedule > div').evaluateAll((rows) =>
+            rows.map(row => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]));
+          assert.deepEqual(schedule, salon === 'completo' ? [
+            ['Terça a sexta', '9h às 18h'], ['Sábado', '8h às 14h'], ['Domingo e segunda', 'Fechado'],
+          ] : [['Segunda a sábado', '9h às 19h']]);
+          record('VISITA', variant, ...schedule.map(([day, time]) => `${day} | ${time}`));
+          const map = visit.getByRole('link', { name: 'Como chegar', exact: true });
+          assert.equal(await map.count(), destinations.length);
+          if (destinations.length) {
+            assert.equal(await map.getAttribute('href'), destinations[0]);
+            assert.equal(await map.getAttribute('target'), '_blank');
+            assert.equal(await map.getAttribute('rel'), 'noopener noreferrer');
+            assert.equal(await map.textContent(), 'Como chegar ↗');
+            record('MAPA', variant, 'abre o mapa da cidade em outra aba');
+          }
           const entries = page.locator('.salon-topbar nav');
           const menuTargets = ['#tpl-booking', ...(salon === 'completo' ? ['#tpl-sobre'] : []), '#tpl-onde', '#tpl-contato'];
           for (const menu of await entries.all()) {
@@ -333,7 +356,7 @@ await withBrowser(async (browser, baseURL) => {
             await action.click();
           }
           await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
-          await exerciseBooking(page, salon, single ? 30 : 45);
+          await exerciseBooking(page, salon, single ? 30 : 45, destinations);
           if (!single) {
             for (const [name, minutes] of [['Hidratação', 45], ['Design de sobrancelha', 30]]) {
               await switchService.click();
@@ -351,6 +374,20 @@ await withBrowser(async (browser, baseURL) => {
             sections.slice(0, 2).map((section) => section.id));
           assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
           assert.equal(await page.locator('.salon-service a').count(), 0);
+          if (direction === 'terracota') {
+            const form = page.locator('#demo-form');
+            const groups = form.getByRole('group');
+            assert.equal(await groups.count(), 2);
+            const contact = form.getByRole('group', { name: 'Seu contato' });
+            const preferences = form.getByRole('group', { name: 'O que e quando' });
+            assert.deepEqual(await contact.locator('input').evaluateAll(nodes => nodes.map(node => node.name)), ['name', 'phone']);
+            assert.deepEqual(await preferences.locator('input').evaluateAll(nodes => nodes.map(node => node.name)), ['service', 'day', 'period']);
+            const privacy = form.getByRole('link', { name: 'Privacidade', exact: true });
+            assert.equal(await privacy.textContent(), 'Privacidade');
+            assert.equal(await privacy.getAttribute('href'), '#tpl-privacy');
+            assert.equal(await privacy.getAttribute('target'), null);
+            record('PEDIDO', variant, 'Seu contato / O que e quando / Privacidade → #tpl-privacy');
+          }
           await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
           assert.equal(new URL(page.url()).hash, '#tpl-request');
           await exerciseForm(page);

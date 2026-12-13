@@ -111,8 +111,8 @@ function serviceList(services, open, terracota) {
   }).join('');
 }
 
-function renderForm({ fields }) {
-  const controls = fields.map(({ id, type, required, label }) => {
+function renderForm({ fields }, terracota) {
+  const control = ({ id, type, required, label }) => {
     const name = escape(id);
     const inputType = { text: 'text', phone: 'tel', consent: 'checkbox' }[type];
     if (!inputType) throw new Error(`Tipo de campo desconhecido no formulário: ${type}`);
@@ -126,7 +126,19 @@ function renderForm({ fields }) {
     return help
       ? `<div class="demo-form__field--wide">${field}<small class="demo-form__help" id="demo-form-service-help">Escreva o serviço. Por exemplo: corte e escova.</small></div>`
       : field;
-  }).join('');
+  };
+  const contact = ({ id }) => id === 'name' || id === 'phone';
+  const preference = (field) => !contact(field) && field.type !== 'consent';
+  const controls = terracota ? `
+      <fieldset class="demo-form__group demo-form__group--contact">
+        <legend>Seu contato</legend>
+        <div class="demo-form__group-fields">${fields.filter(contact).map(control).join('')}</div>
+      </fieldset>
+      <fieldset class="demo-form__group demo-form__group--preference">
+        <legend>O que e quando</legend>
+        <div class="demo-form__group-fields">${fields.filter(preference).map(control).join('')}</div>
+      </fieldset>
+      ${fields.filter(({ type }) => type === 'consent').map(control).join('')}` : fields.map(control).join('');
   return `<form class="demo-form" id="demo-form" action="./demo/pedido" method="post">
     <div class="demo-form__fields">${controls}</div>
     <button class="salon-button" type="submit">Enviar pedido</button>
@@ -154,6 +166,32 @@ function renderDemoTeam(team) {
     <p>Esta seção é uma prévia e ainda não está nas páginas dos salões.</p>
     <ul class="salon-team__list">${cards}</ul>
   </section>`;
+}
+
+function renderVisitHours(hours) {
+  const rows = hours.map(({ label }) => {
+    const [day, schedule = ''] = label.split(/, (?:das )?/u, 2);
+    const time = schedule.toLocaleLowerCase('pt-BR') === 'fechado' ? 'Fechado' : schedule;
+    return `<div><dt>${escape(day)}</dt><dd>${escape(time)}</dd></div>`;
+  }).join('');
+  return `<dl class="salon-visit__schedule">${rows}</dl>`;
+}
+
+function groupTerracotaVisit(main) {
+  const visit = main.childNodes.find((node) => attr(node, 'id') === 'tpl-onde');
+  const contact = main.childNodes.find((node) => attr(node, 'id') === 'tpl-contato');
+  const layout = visit.childNodes.find((node) => attr(node, 'class') === 'salon-location');
+  const [address, hours] = layout.childNodes.filter((node) => node.tagName === 'div');
+  setAttr(address, 'class', 'salon-visit__address');
+  setAttr(hours, 'class', 'salon-visit__hours');
+  const [addressTitle] = parseFragment('<h3>Endereço</h3>').childNodes;
+  tree.insertBefore(address, addressTitle, address.childNodes[0]);
+
+  const title = contact.childNodes.find((node) => node.tagName === 'h2');
+  title.tagName = title.nodeName = 'h3';
+  setAttr(contact, 'class', 'salon-visit__contact');
+  tree.detachNode(contact);
+  tree.appendChild(layout, contact);
 }
 
 function fillModel(model, form, salon, open, direction) {
@@ -200,8 +238,23 @@ function fillModel(model, form, salon, open, direction) {
         setAttr(node, 'src', `./assets/${value}`);
         setAttr(node, 'alt', slot === 'business-cover' ? 'Interior ilustrativo do Estúdio Maré Mansa' : '');
       } else if (node.tagName === 'a') {
-        setAttr(node, 'href', '#demo');
-        tree.insertText(node, attr(node, 'aria-label'));
+        if (terracota && slot === 'business-directions') {
+          const map = new URL('https://www.google.com/maps/search/');
+          map.search = new URLSearchParams({ api: '1', query: salon.city.replace(' — ', ', ') });
+          setAttr(node, 'href', map.href);
+          setAttr(node, 'target', '_blank');
+          setAttr(node, 'rel', 'noopener noreferrer');
+          setAttr(node, 'class', 'salon-button salon-button--outline salon-visit__map');
+          tree.insertText(node, attr(node, 'aria-label') + ' ');
+          appendMarkup(node, '<span aria-hidden="true">↗</span>');
+        } else {
+          setAttr(node, 'href', '#demo');
+          tree.insertText(node, attr(node, 'aria-label'));
+        }
+      } else if (terracota && slot === 'business-hours') {
+        const [schedule] = parseFragment(renderVisitHours(salon.hours)).childNodes;
+        tree.insertBefore(node.parentNode, schedule, node);
+        tree.detachNode(node);
       } else if (slot === 'business-services') {
         appendMarkup(node, serviceList(value, open, terracota));
       } else if (slot === 'business-socials') {
@@ -222,7 +275,7 @@ function fillModel(model, form, salon, open, direction) {
       return;
     }
     if (attr(node, 'data-brave-form') !== undefined) {
-      appendMarkup(node, renderForm(form));
+      appendMarkup(node, renderForm(form, terracota));
       return;
     }
     if (attr(node, 'data-brave-booking') !== undefined) {
@@ -246,11 +299,18 @@ function fillModel(model, form, salon, open, direction) {
       if (!open && salon.cover) appendMarkup(node, '<a class="salon-button salon-button--hero" href="#tpl-request">Pedir horário</a>');
       appendMarkup(node, '<a class="salon-hero__services" href="#tpl-booking">Ver serviços <span aria-hidden="true">↓</span></a>');
     }
+    if (terracota && attr(node, 'id') === 'tpl-request') {
+      const container = node.childNodes.find((child) => attr(child, 'data-brave-form') !== undefined);
+      const note = node.childNodes.find((child) => attr(child, 'class') === 'salon-form-note');
+      tree.detachNode(note);
+      tree.appendChild(container.childNodes.find((child) => child.tagName === 'form'), note);
+    }
   }
 
   fill(fragment);
+  const main = fragment.childNodes.find((node) => node.tagName === 'main');
+  if (terracota) groupTerracotaVisit(main);
   if (direction.slug === 'pessego' && salon.team?.length) {
-    const main = fragment.childNodes.find((node) => node.tagName === 'main');
     const location = main.childNodes.find((node) => attr(node, 'id') === 'tpl-onde');
     const [teamSection] = parseFragment(renderDemoTeam(salon.team)).childNodes;
     tree.insertBefore(main, teamSection, location);
