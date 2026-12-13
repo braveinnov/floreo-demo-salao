@@ -260,6 +260,23 @@ await withBrowser(async (browser, baseURL) => {
         assert.equal(await page.getByText(removedBanner, { exact: true }).count(), 0);
         assert(await page.locator('a[href="#demo"]').count() > 0, 'A página precisa manter os links para #demo.');
         await verifyLinks(page);
+        if (direction === 'terracota') {
+          const entries = page.locator('.salon-topbar nav');
+          const menuTargets = ['#tpl-booking', ...(salon === 'completo' ? ['#tpl-sobre'] : []), '#tpl-onde', '#tpl-contato'];
+          for (const menu of await entries.all()) {
+            assert.deepEqual(await menu.locator('a').evaluateAll(links => links.map(link => link.hash)), menuTargets);
+          }
+          assert.equal(await page.getByRole('link', { name: 'Ver serviços', exact: true }).getAttribute('href'), '#tpl-booking');
+          const services = page.locator('.salon-services');
+          const names = !open ? [] : salon === 'minimo' ? ['Ver horários de Corte masculino'] : [
+            'Ver horários de Corte feminino', 'Ver horários de Escova', 'Ver horários de Hidratação',
+            'Ver horários de Manicure e pedicure', 'Ver horários de Sobrancelha', 'Combinar Progressiva pelo WhatsApp',
+          ];
+          assert.equal(await services.getByRole('link').count(), names.length);
+          for (const name of names) assert.equal(await services.getByRole('link', { name, exact: true }).count(), 1);
+          record('ACESSIBILIDADE', variant, await services.ariaSnapshot());
+          record('ÂNCORAS', variant, 'Ver serviços → #tpl-booking', ...menuTargets);
+        }
         const teamPreview = salon === 'completo' && direction === 'pessego';
         const spaceDetail = salon === 'completo' && direction === 'terracota';
         assert.equal(await page.locator('.salon-hero__cover--secondary').count(), Number(teamPreview));
@@ -274,7 +291,9 @@ await withBrowser(async (browser, baseURL) => {
           assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção é uma prévia e ainda não está nas páginas dos salões.');
         }
         await decodePagePhotos(page);
-        const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
+        const longService = page.getByRole('link', {
+          name: direction === 'terracota' ? 'Combinar Progressiva pelo WhatsApp' : 'Combinar pelo WhatsApp',
+        });
         if (salon === 'completo' && open) {
           assert.equal(await longService.count(), 1);
           assert.equal(await longService.getAttribute('href'), '#demo');
@@ -294,9 +313,12 @@ await withBrowser(async (browser, baseURL) => {
           assert.equal(new URL(page.url()).hash, '#tpl-booking');
           assert.equal(await calendar.isHidden(), !single);
           const switchService = page.getByRole('link', { name: 'Trocar serviço' });
-          const action = page.getByRole('link', { name: `Ver horários — ${selectedName}` });
+          const serviceLink = (name) => page.getByRole('link', {
+            name: direction === 'terracota' ? `Ver horários de ${name === 'Design de sobrancelha' ? 'Sobrancelha' : name}` : `Ver horários — ${name}`,
+          });
+          const action = serviceLink(selectedName);
           if (single) {
-            assert.equal(await action.count(), 0);
+            assert.equal(await action.count(), direction === 'terracota' ? 1 : 0);
             assert.equal(await switchService.count(), 0);
             assert.equal(await page.locator('.salon-booking__choice').textContent(), selectedName);
           } else {
@@ -315,7 +337,7 @@ await withBrowser(async (browser, baseURL) => {
           if (!single) {
             for (const [name, minutes] of [['Hidratação', 45], ['Design de sobrancelha', 30]]) {
               await switchService.click();
-              await page.getByRole('link', { name: `Ver horários — ${name}` }).click();
+              await serviceLink(name).click();
               const widget = calendar.locator('brave-booking');
               await widget.getByRole('radio').first().waitFor({ timeout: 15_000 });
               await verifyBookingDuration(widget, minutes);
