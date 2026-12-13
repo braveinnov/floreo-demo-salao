@@ -129,6 +129,28 @@ function renderForm({ fields }) {
   </form>`;
 }
 
+function renderDemoTeam(team) {
+  const cards = team.map(({ name, specialty, bio, portrait }) => {
+    const initials = name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0]).join('').toLocaleUpperCase('pt-BR');
+    const photo = portrait
+      ? `<img class="salon-team__portrait" src="./assets/${escape(portrait)}" alt="" loading="lazy" width="448" height="560">`
+      : `<span class="salon-team__portrait" aria-hidden="true">${escape(initials)}</span>`;
+    return `<li class="salon-team__card">
+      ${photo}
+      <div>
+        <h3>${escape(name)}</h3>
+        <p class="salon-team__specialty">${escape(specialty)}</p>
+        <p>${escape(bio)}</p>
+      </div>
+    </li>`;
+  }).join('');
+  return `<section class="salon-section salon-team">
+    <h2>Quem vai te atender</h2>
+    <p>Esta seção chega às páginas dos salões numa próxima versão.</p>
+    <ul class="salon-team__list">${cards}</ul>
+  </section>`;
+}
+
 function fillModel(model, form, salon, open, direction) {
   const fragment = parseFragment(model);
   const services = salon.services.map((service, index) => ({
@@ -149,7 +171,6 @@ function fillModel(model, form, salon, open, direction) {
     'business-whatsapp': salon.whatsapp,
     'business-socials': salon.socials?.length && salon.socials,
     'business-services': services.length && services,
-    'business-team': direction.slug === 'pessego' && salon.team?.length && salon.team,
   };
   const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
 
@@ -179,21 +200,6 @@ function fillModel(model, form, salon, open, direction) {
         appendMarkup(node, serviceList(value, open));
       } else if (slot === 'business-socials') {
         appendMarkup(node, value.map(({ network }) => `<li><a href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
-      } else if (slot === 'business-team') {
-        appendMarkup(node, value.map(({ name, specialty, bio, portrait }) => {
-          const initials = name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0]).join('').toLocaleUpperCase('pt-BR');
-          const photo = portrait
-            ? `<img class="salon-team__portrait" src="./assets/${escape(portrait)}" alt="" loading="lazy" width="448" height="560">`
-            : `<span class="salon-team__portrait" aria-hidden="true">${escape(initials)}</span>`;
-          return `<li class="salon-team__card">
-            ${photo}
-            <div>
-              <h3>${escape(name)}</h3>
-              <p class="salon-team__specialty">${escape(specialty)}</p>
-              <p>${escape(bio)}</p>
-            </div>
-          </li>`;
-        }).join(''));
       } else {
         tree.insertText(node, value);
         if (slot === 'business-about' && direction.slug === 'terracota' && salon.aboutImage) {
@@ -226,6 +232,12 @@ function fillModel(model, form, salon, open, direction) {
   }
 
   fill(fragment);
+  if (direction.slug === 'pessego' && salon.team?.length) {
+    const main = fragment.childNodes.find((node) => node.tagName === 'main');
+    const location = main.childNodes.find((node) => attr(node, 'id') === 'tpl-onde');
+    const [teamSection] = parseFragment(renderDemoTeam(salon.team)).childNodes;
+    tree.insertBefore(main, teamSection, location);
+  }
   return serialize(fragment);
 }
 

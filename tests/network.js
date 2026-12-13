@@ -229,9 +229,11 @@ await withBrowser(async (browser, baseURL) => {
       const spaceDetail = salon === 'completo' && direction === 'terracota';
       assert.equal(await page.locator('.salon-hero__cover--secondary').count(), Number(teamPreview));
       assert.equal(await page.locator('.salon-team').count(), Number(teamPreview));
+      assert.equal(await page.locator('[data-brave-slot="business-team"], [data-brave-if="business-team"]').count(), 0);
       assert.equal(await page.locator('.salon-about__photo[loading="lazy"]').count(), Number(spaceDetail));
       assert.equal(await page.locator('.salon-service img').count(), 0);
       if (teamPreview) {
+        assert.equal(await page.locator('#tpl-sobre + .salon-team + #tpl-onde').count(), 1);
         assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
         assert.equal(await page.locator('.salon-team').getByText('Prévia', { exact: true }).count(), 0);
         assert.equal(await page.locator('.salon-team > h2 + p:has(+ ul)').textContent(), 'Esta seção chega às páginas dos salões numa próxima versão.');
