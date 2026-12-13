@@ -29,14 +29,14 @@
   height: 100%;
   max-height: none;
   border-radius: 0;
-  object-position: 47% center;
+  object-position: center;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(0deg, rgb(38 25 21 / 96%) 0%, rgb(38 25 21 / 90%) 25%, rgb(38 25 21 / 58%) 50%, transparent 85%);
+  background: linear-gradient(180deg, rgb(38 25 21 / 9%) 0%, rgb(38 25 21 / 21%) 35%, rgb(38 25 21 / 78%) 55%, rgb(38 25 21 / 92%) 74%, rgb(38 25 21 / 96%) 100%);
   content: "";
 }
 
@@ -44,17 +44,17 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-end;
   width: min(calc(100% - 2 * var(--salon-gutter)), var(--salon-width));
   margin-inline: auto;
-  padding-block: 1.5rem 3rem;
+  padding-block: 1.5rem 4rem;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__logo {
-  margin-block-end: auto;
+  margin-block-end: 1rem;
 }
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) h1 {
-  margin-block-start: 2rem;
   max-width: min(100%, 15ch);
   font-size: clamp(2.85rem, 13vw, 4rem);
   text-wrap: initial;
@@ -98,6 +98,14 @@
   background: var(--salon-paper);
 }
 
+.salon-about__photo {
+  display: block;
+  width: min(100%, 26rem);
+  height: auto;
+  margin-block-start: 1rem;
+  border-radius: .75rem;
+}
+
 @media (min-width: 720px) {
   [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) {
     align-items: stretch;
@@ -105,7 +113,7 @@
   }
 
   [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover)::before {
-    background: linear-gradient(90deg, rgb(38 25 21 / 95%) 0%, rgb(38 25 21 / 89%) 30%, rgb(38 25 21 / 55%) 53%, transparent 90%);
+    background: linear-gradient(90deg, rgb(38 25 21 / 91%) 0%, rgb(38 25 21 / 82%) 40%, rgb(38 25 21 / 72%) 54%, rgb(38 25 21 / 24%) 72%, rgb(38 25 21 / 13%) 100%);
   }
 
   [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
@@ -121,4 +129,17 @@
   [data-direcao="terracota"] .salon-service h3 {
     font: 400 clamp(1.2rem, 2vw, 1.625rem)/1.15 var(--salon-display, var(--bui-font-family-serif));
   }
+
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-areas: "title photo" "copy photo";
+    align-content: center;
+    align-items: start;
+    column-gap: 2.25rem;
+  }
+
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) h2 { grid-area: title; align-self: end; }
+  [data-direcao="terracota"] #tpl-sobre:has(.salon-about__photo) p { grid-area: copy; }
+  [data-direcao="terracota"] .salon-about__photo { grid-area: photo; margin-block-start: 0; }
 }

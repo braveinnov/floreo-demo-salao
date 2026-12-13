@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { cdnScript, pages, ready, withBrowser } from './browser.js';
+import { cdnScript, decodePagePhotos, pages, ready, withBrowser } from './browser.js';
 
 const banner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
 const browserPhone = '11900000000';
@@ -223,6 +223,18 @@ await withBrowser(async (browser, baseURL) => {
       record('CSP', policy);
       for (const exception of cspExceptions) record('EXCEÇÃO CSP', exception);
       await verifyLinks(page);
+      const teamPreview = salon === 'completo' && direction === 'pessego';
+      const spaceDetail = salon === 'completo' && direction === 'terracota';
+      assert.equal(await page.locator('.salon-hero__cover--secondary').count(), Number(teamPreview));
+      assert.equal(await page.locator('.salon-team').count(), Number(teamPreview));
+      assert.equal(await page.locator('.salon-about__photo[loading="lazy"]').count(), Number(spaceDetail));
+      assert.equal(await page.locator('.salon-service img').count(), 0);
+      if (teamPreview) {
+        assert.equal(await page.locator('.salon-team__card h3').first().textContent(), 'Marina');
+        assert.equal(await page.locator('.salon-team__badge').textContent(), 'Prévia');
+        assert.equal(await page.locator('.salon-team p').first().textContent(), 'Esta seção chega às páginas dos salões numa próxima versão.');
+      }
+      await decodePagePhotos(page);
       const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
       if (salon === 'completo' && open) {
         assert.equal(await longService.count(), 1);

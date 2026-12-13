@@ -65,3 +65,11 @@ export async function ready(page, variant) {
   }
   await page.evaluate(() => document.fonts.ready);
 }
+
+export async function decodePagePhotos(page) {
+  for (const photo of await page.locator('img[loading="lazy"]').all()) {
+    await photo.scrollIntoViewIfNeeded();
+    await photo.evaluate((image) => image.decode());
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+}

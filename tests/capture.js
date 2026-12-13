@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { directions, pages, ready, withBrowser } from './browser.js';
+import { decodePagePhotos, directions, pages, ready, withBrowser } from './browser.js';
 
 const [output, selected] = process.argv.slice(2);
 const review = selected === 'revisao';
@@ -27,6 +27,7 @@ async function capture(page, file, fullPage = false) {
 
 async function captureOverview(context, page, variant, width, mobile) {
   if (!mobile) {
+    await decodePagePhotos(page);
     await capture(page, `${variant}-${width}.png`, true);
     return;
   }
@@ -38,6 +39,7 @@ async function captureOverview(context, page, variant, width, mobile) {
     await overview.setViewportSize({ width, height });
     await overview.goto(page.url());
     await ready(overview, variant);
+    await decodePagePhotos(overview);
     const bounds = await overview.evaluate(() => ({
       height: document.documentElement.scrollHeight,
       barBottom: document.querySelector('.salon-mobile-bar').getBoundingClientRect().bottom,

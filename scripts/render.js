@@ -19,6 +19,7 @@ const networkLabels = new Map([
   ['tiktok', 'TikTok'],
   ['site', 'Site'],
 ]);
+const localImage = /^[a-z0-9-]+\.(?:webp|png)$/;
 export const directions = [
   { slug: 'terracota', label: 'Terracota' },
   { slug: 'pessego', label: 'Pêssego' },
@@ -44,6 +45,17 @@ export function validateSalon(salon) {
   }
   if (salon.socials?.some(({ network, href }) => !networkLabels.has(network) || new URL(href).protocol !== 'https:')) {
     throw new Error(`${salon.slug}: rede social inválida.`);
+  }
+  if (salon.coverSecondary !== undefined && (!salon.cover || !localImage.test(salon.coverSecondary))) {
+    throw new Error(`${salon.slug}: segunda capa inválida.`);
+  }
+  if (salon.aboutImage !== undefined && (!salon.about || !localImage.test(salon.aboutImage))) {
+    throw new Error(`${salon.slug}: imagem do espaço inválida.`);
+  }
+  if (salon.team !== undefined && (!Array.isArray(salon.team) || salon.team.some(({ name, specialty, bio, portrait }) =>
+    [name, specialty, bio].some((value) => typeof value !== 'string' || !value.trim()) ||
+    (portrait !== undefined && (typeof portrait !== 'string' || !localImage.test(portrait)))))) {
+    throw new Error(`${salon.slug}: dados da prévia de equipe inválidos.`);
   }
 }
 
@@ -118,7 +130,7 @@ function renderForm({ fields }) {
   </form>`;
 }
 
-function fillModel(model, form, salon, open) {
+function fillModel(model, form, salon, open, direction) {
   const fragment = parseFragment(model);
   const services = salon.services.map((service, index) => ({
     ...service,
@@ -129,6 +141,7 @@ function fillModel(model, form, salon, open) {
     'business-name': salon.name,
     'business-city': salon.city,
     'business-cover': salon.cover,
+    'business-cover-secondary': direction.slug === 'pessego' && salon.coverSecondary,
     'business-logo': salon.logo,
     'business-about': salon.about,
     'business-address': salon.address,
@@ -137,6 +150,8 @@ function fillModel(model, form, salon, open) {
     'business-whatsapp': salon.whatsapp,
     'business-socials': salon.socials?.length && salon.socials,
     'business-services': services.length && services,
+    'business-team': direction.slug === 'pessego' && salon.team?.length &&
+      salon.team.every(({ portrait }) => portrait) && salon.team,
   };
   const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
 
@@ -156,7 +171,7 @@ function fillModel(model, form, salon, open) {
       if (node.childNodes?.length) throw new Error(`O slot ${slot} deve começar vazio.`);
       const value = slots[slot];
       if (node.tagName === 'img') {
-        if (!/^[a-z0-9-]+\.(?:webp|png)$/.test(value)) throw new Error(`Imagem inválida: ${value}`);
+        if (!localImage.test(value)) throw new Error(`Imagem inválida: ${value}`);
         setAttr(node, 'src', `./assets/${value}`);
         setAttr(node, 'alt', slot === 'business-cover' ? 'Interior ilustrativo do Estúdio Maré Mansa' : '');
       } else if (node.tagName === 'a') {
@@ -166,8 +181,20 @@ function fillModel(model, form, salon, open) {
         appendMarkup(node, serviceList(value, open));
       } else if (slot === 'business-socials') {
         appendMarkup(node, value.map(({ network }) => `<li><a class="salon-button salon-button--outline" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
+      } else if (slot === 'business-team') {
+        appendMarkup(node, value.map(({ name, specialty, bio, portrait }) => `<li class="salon-team__card">
+          <img src="./assets/${escape(portrait)}" alt="" loading="lazy" width="120" height="144">
+          <div>
+            <h3>${escape(name)}</h3>
+            <p class="salon-team__specialty">${escape(specialty)}</p>
+            <p>${escape(bio)}</p>
+          </div>
+        </li>`).join(''));
       } else {
         tree.insertText(node, value);
+        if (slot === 'business-about' && direction.slug === 'terracota' && salon.aboutImage) {
+          appendMarkup(node.parentNode, `<img class="salon-about__photo" src="./assets/${escape(salon.aboutImage)}" alt="Bancada e espelho do espaço ilustrado, com luz natural" loading="lazy" width="900" height="600">`);
+        }
       }
       return;
     }
@@ -229,7 +256,7 @@ export function salonPage(model, form, salon, state, direction) {
     title: `${salon.name} · ${direction.label}`,
     theme: salon.slug,
     direction,
-    body: fillModel(model, form, salon, open),
+    body: fillModel(model, form, salon, open, direction),
     scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
       : '<script type="module" src="./demo/form.js"></script>',
   });
