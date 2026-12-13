@@ -4,16 +4,6 @@ const mount = document.querySelector('[data-brave-booking]');
 const { salonName, calendarId, formId, appointmentMinutes, hours } = JSON.parse(mount.dataset.demoBooking);
 const privacyUrl = '#tpl-privacy';
 
-function showBooking() {
-  if (!mount.hidden || location.hash !== `#${mount.id}`) return;
-  mount.hidden = false;
-  mount.scrollIntoView({ block: 'start' });
-  mount.focus({ preventScroll: true });
-}
-
-window.addEventListener('hashchange', showBooking);
-showBooking();
-
 await Promise.all([customElements.whenDefined('brave-booking'), document.fonts.ready]);
 
 const widget = document.createElement('brave-booking');

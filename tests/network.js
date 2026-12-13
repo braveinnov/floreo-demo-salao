@@ -56,6 +56,7 @@ async function verifyFullWidth(button) {
 
 async function exerciseBooking(page, salon) {
   const widget = page.locator('brave-booking');
+  assert.equal(await widget.locator('.booking-ui.default-theme').count(), 0, 'O widget deve montar com o tema mesmo quando começa oculto.');
   const config = await widget.evaluate((element) => ({
     apiBaseUrl: element.apiBaseUrl,
     calendarId: element.calendarId,
@@ -91,8 +92,11 @@ async function exerciseBooking(page, salon) {
   assert.equal((await widget.locator('.consent-version').textContent()).trim(), 'versão 1 de 07/12/2026');
   await verifyLinks(page);
 
+  const serviceAnchor = new URL(page.url()).hash;
   await widget.getByRole('link', { name: 'Privacidade' }).click();
   assert.equal(new URL(page.url()).hash, '#tpl-privacy', 'Privacidade deve abrir na mesma página');
+  await page.goBack();
+  assert.equal(new URL(page.url()).hash, serviceAnchor);
   await widget.locator('#name input').fill('Cliente Demonstração');
   await widget.locator('#whatsapp input').fill(browserPhone);
   const checkbox = required.getByRole('checkbox');
@@ -117,7 +121,8 @@ async function exerciseForm(page) {
   assert.equal(await consent.isChecked(), false);
   await form.getByRole('textbox', { name: 'Nome' }).fill('Cliente Demonstração');
   await form.getByRole('textbox', { name: 'WhatsApp' }).fill('(00) 90000-0000');
-  await form.getByRole('button', { name: 'Pedir horário' }).click();
+  assert.equal(await form.getByText('Escreva o serviço. Por exemplo: corte e escova.', { exact: true }).count(), 1);
+  await form.getByRole('button', { name: 'Enviar pedido' }).click();
   await form.getByText('Demonstração: nada foi enviado', { exact: true }).waitFor();
   record('AÇÃO', 'formulário simulado concluído');
 }
@@ -211,7 +216,7 @@ await withBrowser(async (browser, baseURL) => {
       for (const exception of cspExceptions) record('EXCEÇÃO CSP', exception);
       await verifyLinks(page);
       const longService = page.getByRole('link', { name: 'Combinar pelo WhatsApp' });
-      if (salon === 'completo') {
+      if (salon === 'completo' && open) {
         assert.equal(await longService.count(), 1);
         assert.equal(await longService.getAttribute('href'), '#demo');
         const service = await longService.locator('..').locator('h3').textContent();
@@ -219,23 +224,34 @@ await withBrowser(async (browser, baseURL) => {
         record('TEXTO DA DEMO', `Olá! Vim pela sua página e quero combinar um horário de ${service}.`);
       } else {
         assert.equal(await longService.count(), 0);
-        assert.equal(await page.getByText('a partir de R$').count(), 0);
       }
+      if (salon === 'minimo') assert.equal(await page.getByText('a partir de R$').count(), 0);
       if (open) {
-        assert.equal(await page.locator('#tpl-calendar').isHidden(), true);
+        const single = salon === 'minimo';
+        const selectedName = single ? 'Corte masculino' : 'Escova';
+        const calendar = page.locator('#tpl-calendar');
+        assert.equal(await calendar.isHidden(), !single);
         await page.locator('.salon-hero a[href="#tpl-booking"]').click();
         assert.equal(new URL(page.url()).hash, '#tpl-booking');
-        assert.equal(await page.locator('#tpl-calendar').isHidden(), true);
-        const firstService = page.getByRole('link', { name: 'Ver horários' }).first();
-        await firstService.click();
-        assert.equal(new URL(page.url()).hash, '#tpl-calendar');
+        assert.equal(await calendar.isHidden(), !single);
+        const action = page.getByRole('link', { name: `Ver horários — ${selectedName}` });
+        const target = await action.getAttribute('href');
+        assert.match(target, /^#tpl-service-\d+$/);
+        await action.click();
+        assert.equal(new URL(page.url()).hash, target);
+        assert.equal(await page.locator(target).textContent(), selectedName);
+        await page.getByRole('link', { name: 'Trocar serviço' }).click();
+        assert.equal(new URL(page.url()).hash, '#tpl-booking');
+        assert.equal(await calendar.isHidden(), !single);
+        await action.click();
         await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
         await exerciseBooking(page, salon);
       } else {
         const panels = await page.locator('main > section').evaluateAll((sections) =>
           sections.slice(0, 2).map((section) => section.id));
         assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
-        await page.locator('.salon-service a[href="#tpl-request"]').first().click();
+        assert.equal(await page.locator('.salon-service a').count(), 0);
+        await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
         assert.equal(new URL(page.url()).hash, '#tpl-request');
         await exerciseForm(page);
       }

@@ -72,19 +72,21 @@ function price(cents) {
   return `a partir de R$ ${amount}`;
 }
 
-function serviceList(salon, open) {
-  return salon.services.map(({ id, name, durationMinutes, priceFromCents }) => {
-    const long = durationMinutes > salon.appointmentMinutes;
+function serviceList(services, open) {
+  return services.map(({ id, name, durationMinutes, priceFromCents, long, targetId }) => {
     const details = [duration(durationMinutes)];
     if (priceFromCents !== undefined) details.push(price(priceFromCents));
-    const label = long ? 'Combinar pelo WhatsApp' : open ? 'Ver horários' : 'Pedir horário';
-    const href = long ? '#demo' : open ? '#tpl-calendar' : '#tpl-request';
+    const label = long ? 'Combinar pelo WhatsApp' : 'Ver horários';
+    const href = long ? '#demo' : `#${targetId}`;
+    const action = open
+      ? `<a class="salon-service__action" href="${href}" aria-label="${label} — ${escape(name)}">${label}<span class="salon-service__arrow" aria-hidden="true">→</span></a>`
+      : '';
     return `<li class="salon-service" data-service="${escape(id)}">
       <div class="salon-service__details">
         <h3>${escape(name)}</h3>
         <p>${escape(details.join(' · '))}</p>
       </div>
-      <a class="salon-service__action" href="${href}" aria-label="${label} — ${escape(name)}">${label}<span class="salon-service__arrow" aria-hidden="true">→</span></a>
+      ${action}
     </li>`;
   }).join('');
 }
@@ -95,20 +97,30 @@ function renderForm({ fields }) {
     const inputType = { text: 'text', phone: 'tel', consent: 'checkbox' }[type];
     if (!inputType) throw new Error(`Tipo de campo desconhecido no formulário: ${type}`);
     const autocomplete = type === 'phone' ? 'tel' : id === 'name' ? 'name' : 'off';
-    const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${required ? ' required' : ''}>`;
-    return type === 'consent'
-      ? `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`
-      : `<label class="demo-form__field${id === 'service' ? ' demo-form__field--wide' : ''}"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+    const help = id === 'service' ? ' aria-describedby="demo-form-service-help"' : '';
+    const input = `<input name="${name}" type="${inputType}" autocomplete="${autocomplete}"${help}${required ? ' required' : ''}>`;
+    if (type === 'consent') {
+      return `<label class="demo-form__consent">${input}<span>${escape(label)}</span></label>`;
+    }
+    const field = `<label class="demo-form__field"><span>${escape(label)}${required ? ' *' : ''}</span>${input}</label>`;
+    return help
+      ? `<div class="demo-form__field--wide">${field}<small class="demo-form__help" id="demo-form-service-help">Escreva o serviço. Por exemplo: corte e escova.</small></div>`
+      : field;
   }).join('');
   return `<form class="demo-form" id="demo-form" action="./demo/pedido" method="post">
     <div class="demo-form__fields">${controls}</div>
-    <button class="salon-button" type="submit">Pedir horário</button>
+    <button class="salon-button" type="submit">Enviar pedido</button>
     <p class="demo-form__status" role="status"></p>
   </form>`;
 }
 
 function fillModel(model, form, salon, open) {
   const fragment = parseFragment(model);
+  const services = salon.services.map((service, index) => ({
+    ...service,
+    long: service.durationMinutes > salon.appointmentMinutes,
+    targetId: `tpl-service-${index + 1}`,
+  }));
   const slots = {
     'business-name': salon.name,
     'business-city': salon.city,
@@ -120,7 +132,7 @@ function fillModel(model, form, salon, open) {
     'business-hours': salon.hours?.map(({ label }) => label).join('\n'),
     'business-whatsapp': salon.whatsapp,
     'business-socials': salon.socials?.length && salon.socials,
-    'business-services': salon.services.length && salon.services,
+    'business-services': services.length && services,
   };
   const conditions = { ...slots, 'booking-open': open, 'booking-closed': !open };
 
@@ -147,7 +159,7 @@ function fillModel(model, form, salon, open) {
         setAttr(node, 'href', '#demo');
         tree.insertText(node, attr(node, 'aria-label'));
       } else if (slot === 'business-services') {
-        appendMarkup(node, serviceList(salon, open));
+        appendMarkup(node, serviceList(value, open));
       } else if (slot === 'business-socials') {
         appendMarkup(node, value.map(({ network }) => `<li><a class="salon-button salon-button--outline" href="#demo">${networkLabels.get(network)}</a></li>`).join(''));
       } else {
@@ -156,13 +168,17 @@ function fillModel(model, form, salon, open) {
       return;
     }
 
+    if (attr(node, 'class') === 'salon-booking__choices') {
+      const choices = services.filter(({ long }) => !long).map(({ name, targetId }) =>
+        `<p class="salon-booking__choice" id="${targetId}" tabindex="-1">${escape(name)}</p>`);
+      appendMarkup(node, choices.join(''));
+      return;
+    }
     if (attr(node, 'data-brave-form') !== undefined) {
       appendMarkup(node, renderForm(form));
       return;
     }
     if (attr(node, 'data-brave-booking') !== undefined) {
-      setAttr(node, 'hidden', '');
-      setAttr(node, 'tabindex', '-1');
       setAttr(node, 'data-demo-booking', JSON.stringify({
         salonName: salon.name,
         calendarId: `demo-${salon.slug}`,

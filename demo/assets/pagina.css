@@ -148,9 +148,9 @@ a { color: var(--salon-accent); }
   text-decoration: none;
 }
 
-.salon-button:hover { background: var(--bui-color-brand-primary-hover); }
+.salon-button:is(:hover, :active) { background: var(--bui-color-brand-primary-hover); }
 .salon-button--outline { background: var(--salon-surface); color: var(--salon-accent); }
-.salon-button--outline:hover { background: var(--salon-tint); }
+.salon-button--outline:is(:hover, :active) { background: var(--salon-tint); }
 
 .salon-section { padding-block: clamp(1.3rem, 2vw, 1.7rem); }
 .salon-section:first-child { padding-block-start: clamp(2.15rem, 3.6vw, 3rem); }
@@ -186,7 +186,7 @@ a { color: var(--salon-accent); }
   background: var(--salon-surface);
 }
 
-.salon-service:hover,
+.salon-service:has(.salon-service__action):hover,
 .salon-service:focus-within {
   border-color: var(--salon-accent);
 }
@@ -220,8 +220,10 @@ a { color: var(--salon-accent); }
 }
 
 .salon-service__arrow { font-size: 1.25rem; line-height: 1; }
+.salon-service-request { margin-block-start: 1rem; }
 
 .salon-booking {
+  display: none;
   width: min(100%, 48.75rem);
   margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
   padding: clamp(.45rem, 1.75vw, 1.5rem);
@@ -229,7 +231,26 @@ a { color: var(--salon-accent); }
   background: var(--salon-tint);
 }
 
-.salon-booking[hidden] { display: none; }
+.salon-booking:has(.salon-booking__choice:target),
+#tpl-booking:has(.salon-services > :only-child) .salon-booking:has(.salon-booking__choice) {
+  display: block;
+}
+
+.salon-booking__summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .9rem;
+  padding: .3rem .35rem;
+  font-weight: 700;
+}
+
+.salon-booking__summary a { font-size: .9rem; text-underline-offset: .2em; }
+.salon-booking__choice { display: none; overflow-wrap: anywhere; }
+.salon-booking__choice:target,
+.salon-booking__choice:only-child { display: block; }
+.salon-booking__intro { margin: .1rem .35rem .75rem; font-size: .9rem; color: var(--salon-muted); }
 brave-booking { display: block; }
 
 .salon-location { display: grid; gap: 1.65rem; }
@@ -278,6 +299,7 @@ brave-booking { display: block; }
 
 .demo-form__field--wide,
 .demo-form__consent { grid-column: 1 / -1; }
+.demo-form__help { display: block; margin-block-start: .3rem; color: var(--salon-muted); font-size: .83rem; }
 
 .demo-form__consent { display: flex; align-items: start; gap: .55rem; font-size: .9rem; }
 .demo-form__consent input { accent-color: var(--salon-accent); width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }
@@ -315,7 +337,10 @@ brave-booking { display: block; }
     background: var(--salon-surface);
   }
 
-  .salon-mobile-bar a { white-space: nowrap; }
+  .salon-mobile-bar a {
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
   .demo-form button { width: 100%; }
 }
 
@@ -363,6 +388,7 @@ brave-booking { display: block; }
     gap: .8rem;
     padding: .95rem 1rem;
   }
+  .salon-service:not(:has(.salon-service__action)) { min-height: auto; }
   :is(#tpl-booking, #tpl-request) + .salon-section { margin-block-start: .4rem; }
 
   .salon-location,
