@@ -7,6 +7,12 @@
   text-wrap: balance;
 }
 
+[data-direcao="terracota"] .salon-hero:not(:has(.salon-hero__cover)) {
+  padding-inline: clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: .75rem;
+  background: var(--salon-theme-hero-surface);
+}
+
 [data-direcao="terracota"] .salon-service {
   border-width: 1px 0 0;
   border-radius: .7rem;

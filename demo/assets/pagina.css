@@ -100,8 +100,11 @@ a { color: var(--salon-accent); }
 
 .salon-hero:not(:has(.salon-hero__cover)) { grid-template-areas: "identity"; }
 
-.salon-hero__cover {
+.salon-hero__media {
   grid-area: cover;
+}
+
+.salon-hero__cover {
   display: block;
   width: 100%;
   aspect-ratio: 10 / 7;

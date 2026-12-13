@@ -4,9 +4,34 @@
   text-wrap: balance;
 }
 
-[data-direcao="pessego"] .salon-hero__cover {
-  aspect-ratio: 7 / 5;
+[data-direcao="pessego"] .salon-hero__media {
+  position: relative;
+  isolation: isolate;
+  justify-self: center;
+  width: min(calc(100% - 12px), 465px);
   border-radius: 50% 50% 1.1rem 1.1rem / 47% 47% 1.1rem 1.1rem;
+}
+
+[data-direcao="pessego"] .salon-hero__media::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--salon-theme-hero-shape);
+  transform: translate(12px, 12px);
+  content: "";
+}
+
+[data-direcao="pessego"] .salon-hero__cover {
+  aspect-ratio: 465 / 340;
+  border-radius: inherit;
+  object-position: center 52%;
+}
+
+[data-direcao="pessego"] .salon-hero:not(:has(.salon-hero__cover)) {
+  padding-inline: clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: 1.25rem;
+  background: var(--bui-color-bg-secondary);
 }
 
 [data-direcao="pessego"] .salon-hero__content .salon-button {
@@ -28,20 +53,12 @@
 [data-direcao="pessego"] #tpl-sobre + .salon-section { border-top: 0; }
 
 @media (max-width: 719px) {
-  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) {
-    grid-template-areas: none;
-    gap: .85rem;
+  [data-direcao="pessego"] .salon-hero__media {
+    width: min(calc(100% - 8px), 305px);
+    margin-block-end: 8px;
   }
-
-  [data-direcao="pessego"] .salon-hero:has(.salon-hero__cover) .salon-hero__content {
-    display: contents;
-  }
-
-  [data-direcao="pessego"] .salon-hero__cover { grid-area: auto; order: 2; }
-  [data-direcao="pessego"] .salon-hero__logo { order: 0; margin-bottom: 0; }
-  [data-direcao="pessego"] .salon-hero__content h1 { order: 1; }
-  [data-direcao="pessego"] .salon-hero__content .salon-city { order: 3; }
-  [data-direcao="pessego"] .salon-hero__content .salon-button { order: 4; margin-block-start: .25rem; }
+  [data-direcao="pessego"] .salon-hero__media::before { transform: translate(8px, 8px); }
+  [data-direcao="pessego"] .salon-hero__cover { aspect-ratio: 305 / 200; }
 }
 
 @media (min-width: 720px) {
