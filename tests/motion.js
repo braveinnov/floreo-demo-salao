@@ -120,16 +120,24 @@ async function tapService(page, id) {
   const link = page.locator(serviceLink(id));
   const point = await link.evaluate(async (anchor) => {
     // At 375 px only the strip above the open popover is available to the cards.
-    for (let i = 0; i < 2; i++) {
-      const rect = anchor.getBoundingClientRect();
-      window.scrollBy({ top: rect.y + rect.height / 2 - 88, behavior: 'instant' });
+    // Firefox can continue scrolling after the first click, moving a different link under the pointer.
+    let stableFrames = 0;
+    for (let i = 0; i < 15; i++) {
+      const { x, y, width, height } = anchor.getBoundingClientRect();
+      const centerX = x + width / 2;
+      const centerY = y + height / 2;
+      const offset = centerY - 88;
+      if (Math.abs(offset) > 1) {
+        stableFrames = 0;
+        window.scrollTo({ top: window.scrollY + offset, behavior: 'instant' });
+      } else if (++stableFrames === 3) {
+        const hit = document.elementFromPoint(centerX, centerY);
+        if (!anchor.contains(hit)) throw new Error(`O cartão está encoberto por ${hit?.localName} a ${centerY}px`);
+        return [centerX, centerY];
+      }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    const rect = anchor.getBoundingClientRect();
-    const x = rect.x + rect.width / 2;
-    const y = rect.y + rect.height / 2;
-    if (!anchor.contains(document.elementFromPoint(x, y))) throw new Error('O cartão está encoberto');
-    return [x, y];
+    throw new Error('O cartão não estabilizou na faixa visível acima da agenda');
   });
   await page.mouse.click(...point);
 }
