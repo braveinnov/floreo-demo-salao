@@ -20,6 +20,10 @@ const fileTypes = {
 
 export async function withBrowser(run, engine = chromium) {
   const server = createServer(async (request, response) => {
+    if (request.method === 'GET' && request.url === '/favicon.ico') {
+      response.writeHead(204).end();
+      return;
+    }
     if (request.method !== 'GET' || !request.url.startsWith(prefix)) {
       response.writeHead(404).end();
       return;

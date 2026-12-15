@@ -608,9 +608,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open:not(.agenda-window--morph),
-  .agenda-window--morph:popover-open .agenda-window__body {
-    animation: agenda-enter 320ms cubic-bezier(.22, .75, .28, 1);
+  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open:not(.agenda-window--morph, .agenda-window--switched),
+  .agenda-window--morph:popover-open:not(.agenda-window--switched) .agenda-window__body {
+    animation: agenda-enter 480ms cubic-bezier(.22, .75, .28, 1);
     animation-timing-function: linear(0, .12 10%, .38 25%, .70 43%, .92 60%, 1.05 76%, .994 90%, 1);
   }
 }
@@ -643,12 +643,12 @@
   :root.agenda-morph { view-transition-name: none; }
   ::view-transition { pointer-events: none; }
   ::view-transition-group(agenda-cartao) {
-    animation-duration: 240ms;
-    animation-timing-function: cubic-bezier(.22, .75, .28, 1);
+    animation-duration: 400ms;
+    animation-timing-function: cubic-bezier(.30, .10, .24, 1);
   }
   ::view-transition-image-pair(agenda-cartao) { isolation: isolate; }
-  ::view-transition-old(agenda-cartao) { animation: agenda-card-out 240ms linear both; }
-  ::view-transition-new(agenda-cartao) { animation: agenda-card-in 240ms linear both; }
+  ::view-transition-old(agenda-cartao) { animation: agenda-card-out 400ms linear both; }
+  ::view-transition-new(agenda-cartao) { animation: agenda-card-in 400ms linear both; }
   .agenda-morph__card, .agenda-window__header:has(> .agenda-morph__surface) {
     position: relative;
     isolation: isolate;
@@ -661,10 +661,8 @@
     border-radius: inherit;
     pointer-events: none;
   }
-  .agenda-morph__source {
-    background: var(--terracota-painel);
-    border: 1px solid var(--terracota-borda-painel);
-  }
+  .agenda-morph__source { border: 1px solid var(--terracota-borda-painel); }
+  .agenda-morph__source--filled { background: var(--terracota-painel); }
   .agenda-morph__target { border: 1px solid #D8C7B8; }
 }
 
@@ -696,6 +694,32 @@
 }
 
 .agenda-window__header p { margin: 3px 0 0; font-size: 13px; }
+
+.agenda-window__header > div:first-of-type { position: relative; }
+
+.agenda-window__old-title {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.agenda-window__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.agenda-window--switched [data-brave-booking] { position: relative; }
+
+.agenda-window__booking-surface {
+  position: absolute;
+  inset: 0;
+  background: #FFFAF2;
+  pointer-events: none;
+}
 
 .agenda-window__actions { display: flex; flex: none; align-items: center; gap: 8px; }
 
@@ -858,9 +882,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open :is(
-    .agenda-window__header p,
-    .agenda-window__actions a,
+  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open:not(.agenda-window--switched) :is(
     .salon-booking__intro,
     .salon-request__intro,
     [data-brave-booking],
@@ -869,22 +891,22 @@
     .demo-form > button,
     .demo-form > .salon-form-note
   ) {
-    animation: agenda-content-in var(--agenda-reveal-duration, 180ms)
+    animation: agenda-content-in var(--agenda-reveal-duration, 250ms)
       cubic-bezier(.22, .75, .28, 1) var(--agenda-reveal-delay, 0ms) both;
   }
 
-  .agenda-window__actions a { --agenda-reveal-delay: 30ms; }
-  .agenda-window :is(.salon-booking__intro, .salon-request__intro) { --agenda-reveal-delay: 65ms; }
+  .agenda-window :is(.salon-booking__intro, .salon-request__intro) { --agenda-reveal-delay: 90ms; }
   .agenda-window [data-brave-booking] {
-    --agenda-reveal-delay: 115ms;
-    --agenda-reveal-duration: 200ms;
+    --agenda-reveal-delay: 155ms;
+    --agenda-reveal-duration: 320ms;
     --agenda-reveal-distance: 18px;
+    --agenda-reveal-opacity: .78;
   }
-  .agenda-window .demo-form__group--contact { --agenda-reveal-delay: 95ms; }
-  .agenda-window .demo-form__group--preference { --agenda-reveal-delay: 145ms; }
-  .agenda-window .demo-form__consent { --agenda-reveal-delay: 195ms; }
-  .agenda-window .demo-form > button { --agenda-reveal-delay: 220ms; }
-  .agenda-window .demo-form > .salon-form-note { --agenda-reveal-delay: 250ms; }
+  .agenda-window .demo-form__group--contact { --agenda-reveal-delay: 125ms; }
+  .agenda-window .demo-form__group--preference { --agenda-reveal-delay: 185ms; }
+  .agenda-window .demo-form__consent { --agenda-reveal-delay: 245ms; }
+  .agenda-window .demo-form > button { --agenda-reveal-delay: 285ms; }
+  .agenda-window .demo-form > .salon-form-note { --agenda-reveal-delay: 325ms; }
 
   [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open :is(
     .agenda-window__actions a,
@@ -898,7 +920,7 @@
 }
 
 @keyframes agenda-content-in {
-  from { opacity: .85; translate: 0 var(--agenda-reveal-distance, 14px); }
+  from { opacity: var(--agenda-reveal-opacity, .85); translate: 0 var(--agenda-reveal-distance, 14px); }
   to { opacity: 1; translate: 0 0; }
 }
 
