@@ -9,6 +9,7 @@ const variants = ['terracota-completo-aberta.html', 'terracota-catalogo.html'];
 const title = '#tpl-agenda-title';
 const close = '#tpl-agenda button[popovertargetaction="hide"]';
 const firstService = 'a[href="#tpl-service-1"]';
+const serviceLink = (id) => `a[href="#tpl-service-${id}"]`;
 
 async function instrument(page, disableFeatures) {
   await page.addInitScript((disable) => {
@@ -24,6 +25,7 @@ async function instrument(page, disableFeatures) {
       trace.clicks.push({
         target: target.localName, trusted: event.isTrusted,
         during: Boolean(transition?.ready && !transition.finished),
+        elapsed: transition?.ready ? performance.now() - transition.startedAt : null,
       });
     }, true);
     if (disable) {
@@ -34,10 +36,20 @@ async function instrument(page, disableFeatures) {
     const start = Document.prototype.startViewTransition;
     if (start) {
       Document.prototype.startViewTransition = function (update) {
-        const state = { ready: false, finished: false };
+        const state = {
+          ready: false, finished: false,
+          alreadyOpen: document.querySelector('#tpl-agenda').matches(':popover-open'),
+        };
         trace.transitions.push(state);
         const transition = start.call(this, update);
-        transition.ready.then(() => { state.ready = true; }, () => { state.skipped = true; });
+        transition.ready.then(() => {
+          state.ready = true;
+          state.startedAt = performance.now();
+          state.durations = document.getAnimations().filter(({ effect }) => {
+            const pseudo = effect?.pseudoElement ?? effect?.target?.pseudoType;
+            return pseudo?.startsWith('::view-transition-') && pseudo.includes('agenda-cartao');
+          }).map(({ effect }) => effect.getComputedTiming().endTime);
+        }, () => { state.skipped = true; });
         transition.finished.then(() => { state.finished = true; }, () => { state.finished = true; });
         return transition;
       };
@@ -74,27 +86,105 @@ async function openAgenda(page) {
   assert(await page.locator(title).evaluate((heading) => heading === document.activeElement));
 }
 
-async function assertReturnedFocus(page) {
-  await page.waitForFunction(() => !location.hash && document.activeElement?.hash === '#tpl-service-1');
+async function assertReturnedFocus(page, id = 1) {
+  await page.waitForFunction((hash) => !location.hash && document.activeElement?.hash === hash, '#tpl-service-' + id);
 }
 
-async function clickHeaderDuringMorph(page) {
-  await page.waitForFunction(() => {
-    const transition = window.motionTrace.transitions[0];
-    return transition?.ready || transition?.skipped;
-  });
+async function clickHeaderDuringMorph(page, id = 1) {
+  const action = await page.evaluate(() => window.motionTrace.transitions.length - 1);
+  const before = await page.evaluate(() => window.motionTrace.clicks.length);
+  await page.waitForFunction((index) => {
+    const transition = window.motionTrace.transitions[index];
+    return transition?.ready && performance.now() - transition.startedAt >= 195;
+  }, action);
+  const { durations } = await page.evaluate((index) => window.motionTrace.transitions[index], action);
+  assert(durations.length > 0 && durations.every((duration) => duration > 0 && duration <= 450),
+    `A duração real do morph deve ficar de 1 a 450 ms, recebeu ${durations}`);
   const points = await page.evaluate(([heading, button]) => [heading, button].map((selector) => {
     const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
     return [x + width / 2, y + height / 2];
   }), [title, close]);
-  // The locator click's stability wait would make this a test of the settled state.
+  // Locator clicks wait for stability, so use the pointer while the animation moves.
   for (const [x, y] of points) await page.mouse.click(x, y);
-  assert.deepEqual(await page.evaluate(() => window.motionTrace.clicks), [
+  const clicks = await page.evaluate((start) => window.motionTrace.clicks.slice(start), before);
+  assert.deepEqual(clicks.map(({ target, trusted, during }) => ({ target, trusted, during })), [
     { target: 'h2', trusted: true, during: true },
     { target: 'button', trusted: true, during: true },
   ]);
-  await assertReturnedFocus(page);
+  assert(clicks.every(({ elapsed }) => elapsed >= 175 && elapsed <= 325), JSON.stringify(clicks));
+  await assertReturnedFocus(page, id);
   await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
+}
+
+async function tapService(page, id) {
+  const link = page.locator(serviceLink(id));
+  const point = await link.evaluate(async (anchor) => {
+    // At 375 px only the strip above the open popover is available to the cards.
+    for (let i = 0; i < 2; i++) {
+      const rect = anchor.getBoundingClientRect();
+      window.scrollBy({ top: rect.y + rect.height / 2 - 88, behavior: 'instant' });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    const rect = anchor.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    if (!anchor.contains(document.elementFromPoint(x, y))) throw new Error('O cartão está encoberto');
+    return [x, y];
+  });
+  await page.mouse.click(...point);
+}
+
+async function checkSwitch(page, animated) {
+  const panel = page.locator('#tpl-agenda');
+  const heading = panel.locator(title);
+  const status = panel.locator(':scope > [role="status"][aria-live="polite"][aria-atomic="true"]');
+  const mounted = await status.elementHandle();
+  const before = await page.evaluate(() => window.motionTrace.transitions.length);
+  await tapService(page, 2);
+  if (!animated) {
+    const immediate = await panel.evaluate((dialog) => ({
+      title: dialog.querySelector('h2[id]').textContent,
+      selected: document.querySelector('[data-agenda-selected] a')?.hash,
+      moving: dialog.getAnimations({ subtree: true }).some(({ effect }) =>
+        effect.getKeyframes().some(({ opacity, translate }) => opacity !== undefined || translate !== undefined)),
+      color: getComputedStyle(dialog.querySelector('.agenda-window__header')).backgroundColor,
+    }));
+    assert.deepEqual(immediate, { title: 'Escova', selected: '#tpl-service-2', moving: false, color: 'rgb(239, 217, 229)' });
+  }
+  await page.waitForFunction(() => document.querySelector('#tpl-agenda-title').textContent === 'Escova');
+  assert.equal(await status.textContent(), 'Serviço trocado para Escova');
+  if (animated) {
+    assert(await page.evaluate((count) => window.motionTrace.transitions[count].alreadyOpen, before));
+    await clickHeaderDuringMorph(page, 2);
+    await openAgenda(page);
+  } else {
+    assert.equal(await page.evaluate(() => window.motionTrace.transitions.length), before);
+  }
+
+  const beforeBurst = await page.evaluate(() => window.motionTrace.transitions.length);
+  await tapService(page, animated ? 2 : 1);
+  await tapService(page, 3);
+  await tapService(page, 5);
+  await page.waitForFunction(() => document.querySelector('#tpl-agenda-title').textContent === 'Design de sobrancelha');
+  assert.equal(new URL(page.url()).hash, '#tpl-service-5');
+  assert.deepEqual(await page.locator('[data-agenda-selected] a').evaluateAll((links) => links.map((link) => link.hash)),
+    ['#tpl-service-5']);
+  assert.equal(await heading.textContent(), 'Design de sobrancelha');
+  assert.equal(await status.textContent(), 'Serviço trocado para Design de sobrancelha');
+  assert(await mounted.evaluate((node) => node.isConnected));
+  const widget = panel.locator('brave-booking');
+  assert.equal(await widget.count(), 1);
+  assert.match(await widget.locator('header small').textContent(), /30 minutos/);
+  if (animated) {
+    await page.waitForFunction(() => window.motionTrace.transitions.at(-1)?.ready);
+    const burst = await page.evaluate((index) => window.motionTrace.transitions.slice(index), beforeBurst);
+    assert.equal(burst.length, 3);
+    assert(burst.every(({ alreadyOpen }) => alreadyOpen));
+    assert(burst.slice(0, 2).some(({ skipped, finished }) => skipped || finished));
+  }
+  assert(await panel.evaluate((dialog) => dialog.contains(document.activeElement)));
+  await page.keyboard.press('Escape');
+  await assertReturnedFocus(page, 5);
 }
 
 async function checkScrollIn(page) {
@@ -157,6 +247,9 @@ async function checkPage(browser, url, { viewport, reducedMotion, disableFeature
   const page = await browser.newPage({ viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push([message.text(), message.location().url]);
+  });
   try {
     page.setDefaultTimeout(8000);
     await instrument(page, disableFeatures);
@@ -183,6 +276,9 @@ async function checkPage(browser, url, { viewport, reducedMotion, disableFeature
       assert.equal(await page.locator('.terracota-scroll-in').count(), 0);
       assert.equal(await page.locator(firstService).evaluate((link) => getComputedStyle(link.closest('li')).animationName), 'none');
     }
+    await openAgenda(page);
+    await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
+    await checkSwitch(page, supportsMorph && !reducedMotion);
     const catalog = url.endsWith(variants[1]);
     if (catalog) await checkSearch(page, reducedMotion);
     if (reducedMotion) {
