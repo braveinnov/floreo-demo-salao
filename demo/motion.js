@@ -1,6 +1,6 @@
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const hero = document.querySelector('.salon-hero');
-const target = document.querySelector(':target');
+const target = document.querySelector(':target') ?? document.getElementById(location.hash.slice(1));
 const startsAtHero = !target || location.hash === '#demo' || hero.contains(target);
 
 if (startsAtHero && motion.matches) {

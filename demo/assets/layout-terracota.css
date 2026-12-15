@@ -663,12 +663,12 @@
     background: var(--terracota-painel);
     border: 1px solid var(--terracota-borda-painel);
   }
-  .agenda-morph__target { background: #FFFAF2; }
+  .agenda-morph__target { border: 1px solid #D8C7B8; }
 }
 
 @keyframes agenda-card-out {
-  0%, 45% { opacity: 1; }
-  90%, 100% { opacity: 0; }
+  0%, 25% { opacity: 1; }
+  65%, 100% { opacity: 0; }
 }
 
 @keyframes agenda-card-in {
