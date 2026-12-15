@@ -1,0 +1,115 @@
+[data-service-catalog] [hidden] { display: none; }
+
+.salon-catalog__search {
+  display: grid;
+  grid-template-columns: minmax(0, 30rem) auto;
+  align-items: center;
+  gap: 4px 18px;
+  margin-block-end: 16px;
+  font-size: var(--salon-small-size);
+}
+
+.salon-catalog__search label { grid-column: 1 / -1; }
+
+.salon-catalog__field { position: relative; }
+
+.salon-catalog__field::before,
+.salon-catalog__field::after {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 15px;
+  inset-block-start: 50%;
+  color: var(--salon-muted);
+  pointer-events: none;
+  content: "";
+}
+
+.salon-catalog__field::before {
+  inline-size: 11px;
+  block-size: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  translate: 0 -7px;
+}
+
+.salon-catalog__field::after {
+  inline-size: 7px;
+  block-size: 1.5px;
+  background: currentColor;
+  translate: 8px 3px;
+  rotate: 45deg;
+}
+
+.salon-catalog__field input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 12px 8px 40px;
+  border: 1px solid #8E776C;
+  border-radius: 12px;
+  background: var(--terracota-painel);
+  color: var(--salon-ink);
+  -webkit-backdrop-filter: var(--terracota-filtro-painel);
+  backdrop-filter: var(--terracota-filtro-painel);
+  font: inherit;
+}
+
+.salon-catalog__field input::placeholder { color: var(--salon-muted); }
+
+.salon-catalog__total,
+.salon-catalog__pagination p { color: var(--salon-muted); }
+
+.salon-catalog__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.salon-catalog__pagination,
+.salon-catalog__empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-block-start: 24px;
+  text-align: center;
+}
+
+.salon-catalog__pagination .salon-button::after {
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-start: 8px;
+  border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
+  rotate: 45deg;
+  translate: 0 -2px;
+  content: "";
+}
+
+.salon-catalog__pagination .salon-button,
+.salon-catalog__empty .salon-button {
+  min-block-size: 44px;
+  background: var(--terracota-painel);
+  -webkit-backdrop-filter: var(--terracota-filtro-painel);
+  backdrop-filter: var(--terracota-filtro-painel);
+  cursor: pointer;
+}
+
+[data-service-catalog] .salon-service:focus {
+  outline: 2px solid var(--salon-accent);
+  outline-offset: 2px;
+}
+
+@media (width < 600px) {
+  .salon-catalog__search {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+}
+
+@media (min-width: 1280px) {
+  body:has([data-service-catalog] .agenda-window:popover-open) :is(.salon-catalog__search, .salon-catalog__pagination, .salon-catalog__empty) {
+    inline-size: min(100%, calc(100vw - max((100vw - var(--salon-width)) / 2, var(--salon-gutter)) - 548px));
+  }
+}

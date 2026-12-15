@@ -1,0 +1,182 @@
+[
+  {
+    "id": "corte-feminino",
+    "name": "Corte feminino",
+    "durationMinutes": 60,
+    "priceFromCents": 9000
+  },
+  {
+    "id": "escova",
+    "name": "Escova",
+    "durationMinutes": 45,
+    "priceFromCents": 6000
+  },
+  {
+    "id": "hidratacao",
+    "name": "Hidratação",
+    "durationMinutes": 45,
+    "priceFromCents": 8000
+  },
+  {
+    "id": "manicure-pedicure",
+    "name": "Manicure e pedicure",
+    "durationMinutes": 60,
+    "priceFromCents": 7000
+  },
+  {
+    "id": "design-sobrancelha",
+    "name": "Design de sobrancelha",
+    "durationMinutes": 30,
+    "priceFromCents": 4500
+  },
+  {
+    "id": "progressiva",
+    "name": "Progressiva",
+    "durationMinutes": 180,
+    "priceFromCents": 28000
+  },
+  {
+    "id": "corte-masculino",
+    "name": "Corte masculino",
+    "durationMinutes": 40,
+    "priceFromCents": 6500
+  },
+  {
+    "id": "escova-modeladora",
+    "name": "Escova modeladora",
+    "durationMinutes": 50,
+    "priceFromCents": 7500
+  },
+  {
+    "id": "reconstrucao-capilar",
+    "name": "Reconstrução capilar",
+    "durationMinutes": 60,
+    "priceFromCents": 13000
+  },
+  {
+    "id": "coloracao-raiz",
+    "name": "Coloração de raiz",
+    "durationMinutes": 90,
+    "priceFromCents": 15000
+  },
+  {
+    "id": "tonalizacao",
+    "name": "Tonalização",
+    "durationMinutes": 60,
+    "priceFromCents": 12000
+  },
+  {
+    "id": "mechas",
+    "name": "Mechas",
+    "durationMinutes": 150,
+    "priceFromCents": 26000
+  },
+  {
+    "id": "banho-de-brilho",
+    "name": "Banho de brilho",
+    "durationMinutes": 45,
+    "priceFromCents": 9000
+  },
+  {
+    "id": "corte-franja",
+    "name": "Corte de franja",
+    "durationMinutes": 15,
+    "priceFromCents": 3500
+  },
+  {
+    "id": "penteado",
+    "name": "Penteado",
+    "durationMinutes": 60,
+    "priceFromCents": 11000
+  },
+  {
+    "id": "escova-polida",
+    "name": "Escova polida",
+    "durationMinutes": 50,
+    "priceFromCents": 8500
+  },
+  {
+    "id": "hidratacao-profunda",
+    "name": "Hidratação profunda",
+    "durationMinutes": 60,
+    "priceFromCents": 11000
+  },
+  {
+    "id": "nutricao-capilar",
+    "name": "Nutrição capilar",
+    "durationMinutes": 55,
+    "priceFromCents": 10500
+  },
+  {
+    "id": "massagem-capilar",
+    "name": "Massagem capilar",
+    "durationMinutes": 30,
+    "priceFromCents": 5500
+  },
+  {
+    "id": "barba",
+    "name": "Modelagem de barba",
+    "durationMinutes": 30,
+    "priceFromCents": 5000
+  },
+  {
+    "id": "manicure",
+    "name": "Manicure",
+    "durationMinutes": 35,
+    "priceFromCents": 4000
+  },
+  {
+    "id": "pedicure",
+    "name": "Pedicure",
+    "durationMinutes": 45,
+    "priceFromCents": 5000
+  },
+  {
+    "id": "esmaltacao",
+    "name": "Esmaltação",
+    "durationMinutes": 25,
+    "priceFromCents": 3500
+  },
+  {
+    "id": "esmaltacao-gel",
+    "name": "Esmaltação em gel",
+    "durationMinutes": 60,
+    "priceFromCents": 8000
+  },
+  {
+    "id": "spa-maos",
+    "name": "Spa das mãos",
+    "durationMinutes": 35,
+    "priceFromCents": 7000
+  },
+  {
+    "id": "spa-pes",
+    "name": "Spa dos pés",
+    "durationMinutes": 45,
+    "priceFromCents": 8500
+  },
+  {
+    "id": "remocao-gel",
+    "name": "Remoção de gel",
+    "durationMinutes": 30,
+    "priceFromCents": 4500
+  },
+  {
+    "id": "sobrancelha-henna",
+    "name": "Sobrancelha com henna",
+    "durationMinutes": 40,
+    "priceFromCents": 6500
+  },
+  {
+    "id": "maquiagem-social",
+    "name": "Maquiagem social",
+    "durationMinutes": 60,
+    "priceFromCents": 13000
+  },
+  {
+    "id": "consultoria-capilar",
+    "name": "Consultoria capilar",
+    "durationMinutes": 30,
+    "priceFromCents": 6000
+  }
+]

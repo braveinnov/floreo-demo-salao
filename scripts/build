@@ -40,11 +40,19 @@ async function build() {
     return salon;
   }));
 
+  const catalog = {
+    ...salons.find(({ slug }) => slug === 'completo'),
+    catalog: true,
+    appointmentMinutes: 90,
+    services: JSON.parse(await read('salons/catalogo.json')),
+  };
+  validateSalon(catalog);
+
   const output = await mkdtemp(fileURLToPath(new URL('.site-', root)));
   try {
     await cp(new URL('demo/assets/', root), `${output}/assets`, { recursive: true });
     await mkdir(`${output}/demo`);
-    for (const file of ['agenda.js', 'booking.js', 'mock.js', 'form.js']) {
+    for (const file of ['agenda.js', 'booking.js', 'catalog.js', 'mock.js', 'form.js']) {
       await cp(new URL(`demo/${file}`, root), `${output}/demo/${file}`);
     }
     for (const direction of directions) {
@@ -56,6 +64,8 @@ async function build() {
         }
       }
     }
+    await writeFile(`${output}/terracota-catalogo.html`, salonPage(model, form, catalog, 'aberta', directions[0]));
+    console.log('Gerado: site/terracota-catalogo.html');
     await writeFile(`${output}/index.html`, indexPage(salons));
     console.log('Gerado: site/index.html');
     await rm(site, { recursive: true, force: true });
