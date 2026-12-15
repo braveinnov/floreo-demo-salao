@@ -44,7 +44,7 @@ async function build() {
   try {
     await cp(new URL('demo/assets/', root), `${output}/assets`, { recursive: true });
     await mkdir(`${output}/demo`);
-    for (const file of ['booking.js', 'mock.js', 'form.js']) {
+    for (const file of ['agenda.js', 'booking.js', 'mock.js', 'form.js']) {
       await cp(new URL(`demo/${file}`, root), `${output}/demo/${file}`);
     }
     for (const direction of directions) {

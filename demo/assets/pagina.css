@@ -288,8 +288,8 @@ a { color: var(--salon-accent); }
 
 .salon-booking:has(.salon-booking__choice:target),
 #tpl-booking:has(.salon-services > :only-child) .salon-booking:has(.salon-booking__choice) { display: block; }
-#tpl-booking:has(.salon-services > :nth-child(2)) .salon-booking:has(.salon-booking__choice:target),
-.salon-request:target .demo-form { animation: var(--salon-reveal); }
+#tpl-booking:has(.salon-services > :nth-child(2)) .salon-booking:not([data-enhanced]):has(.salon-booking__choice:target),
+.salon-request:not([data-enhanced]):target .demo-form { animation: var(--salon-reveal); }
 
 .salon-booking__summary {
   display: flex;
