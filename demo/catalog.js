@@ -36,13 +36,15 @@ search.append(label, field, total, status);
 
 const empty = document.createElement('div');
 empty.className = 'salon-catalog__empty';
-const emptyText = document.createElement('p');
-emptyText.textContent = 'Nenhum serviço encontrado';
+const emptyTitle = document.createElement('h3');
+emptyTitle.textContent = 'Nenhum serviço encontrado';
+const emptyHelp = document.createElement('p');
+emptyHelp.textContent = 'Tente outro nome ou limpe a busca.';
 const clear = document.createElement('button');
 clear.type = 'button';
 clear.className = 'salon-button salon-button--outline';
 clear.textContent = 'Limpar busca';
-empty.append(emptyText, clear);
+empty.append(emptyTitle, emptyHelp, clear);
 
 const pagination = document.createElement('div');
 pagination.className = 'salon-catalog__pagination';

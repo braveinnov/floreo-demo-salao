@@ -73,9 +73,27 @@ async function testCatalog(browser, baseURL, name, width, height) {
     assert(await focus(field));
     assert.equal(await status.textContent(), '3 serviços encontrados');
     await snapshot('busca');
-    await field.fill('serviço inexistente');
+    await page.locator('#tpl-booking').evaluate(section =>
+      window.scrollTo({ top: scrollY + section.getBoundingClientRect().top - 36, behavior: 'instant' }));
+    await field.click();
+    await field.press('ControlOrMeta+a');
+    await page.keyboard.type('serviço inexistente');
     assert.equal(await visible.count(), 0);
+    assert(await focus(field));
     assert.equal(await status.textContent(), 'Nenhum serviço encontrado');
+    assert.equal(await page.locator('.salon-catalog__total').textContent(), '0 serviços');
+
+    const empty = page.locator('.salon-catalog__empty');
+    const emptyTitle = empty.getByRole('heading', { name: 'Nenhum serviço encontrado', level: 3 });
+    await emptyTitle.waitFor();
+    assert(await empty.getByText('Tente outro nome ou limpe a busca.', { exact: true }).isVisible());
+    assert.equal(await emptyTitle.evaluate(element => getComputedStyle(element).fontFamily),
+      await all.first().locator('h3').evaluate(element => getComputedStyle(element).fontFamily));
+    const fieldRect = await field.boundingBox();
+    const emptyRect = await empty.boundingBox();
+    assert(Math.abs(emptyRect.x - fieldRect.x) < 1 && Math.abs(emptyRect.width - fieldRect.width) < 1);
+    assert(emptyRect.y >= fieldRect.y + fieldRect.height);
+    assert.equal(await empty.evaluate(element => getComputedStyle(element).textAlign), 'start');
     await snapshot('sem-resultados');
     await page.getByRole('button', { name: 'Limpar busca' }).click();
     assert.equal(await visible.count(), 10);

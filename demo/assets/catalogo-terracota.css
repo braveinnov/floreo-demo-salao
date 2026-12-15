@@ -67,14 +67,37 @@
   white-space: nowrap;
 }
 
-.salon-catalog__pagination,
-.salon-catalog__empty {
+.salon-catalog__pagination {
   display: grid;
   justify-items: center;
   gap: 12px;
   margin-block-start: 24px;
   text-align: center;
 }
+
+.salon-catalog__empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-inline-size: 30rem;
+  padding: 18px 16px 12px;
+  border: 1px solid var(--terracota-borda-painel);
+  border-radius: 14px;
+  background: var(--terracota-painel);
+  box-shadow: var(--terracota-filete-painel);
+  -webkit-backdrop-filter: var(--terracota-filtro-painel);
+  backdrop-filter: var(--terracota-filtro-painel);
+  text-align: start;
+}
+
+.salon-catalog__empty h3 { font-size: 1.375rem; }
+
+.salon-catalog__empty p {
+  color: var(--salon-muted);
+  font-size: var(--salon-small-size);
+}
+
+.salon-catalog__empty .salon-button { margin-block-start: 12px; }
 
 .salon-catalog__pagination .salon-button::after {
   inline-size: 7px;
