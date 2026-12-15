@@ -249,7 +249,7 @@ await withBrowser(async (browser, baseURL) => {
         assert.equal(await page.locator('script').count(), 0, 'A home deve ser estática');
         await page.evaluate(() => document.fonts.ready);
         await decodePagePhotos(page);
-        await verifyLinks(page, pages.map((name) => new URL(`${name}.html`, base).href));
+        await verifyLinks(page, [...pages, 'terracota-catalogo'].map((name) => new URL(`${name}.html`, base).href));
       } else {
         await ready(page, variant);
         assert.equal(await page.locator('html').getAttribute('data-direcao'), direction);

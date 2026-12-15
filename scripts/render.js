@@ -325,6 +325,9 @@ function fillModel(model, form, salon, open, direction) {
       }));
     }
     for (const child of [...(node.childNodes ?? [])]) fill(child);
+    if (salon.catalog && services.length > 8 && attr(node, 'id') === 'tpl-booking') {
+      setAttr(node, 'data-service-catalog', '');
+    }
     if (terracota && open && attr(node, 'class') === 'salon-services-intro') {
       tree.detachNode(node.childNodes[0]);
       tree.insertText(node, 'Escolha um serviço para ver os horários livres na agenda do salão.');
@@ -380,13 +383,18 @@ function document({ title, theme = 'minimo', direction, body, scripts = '', styl
 
 export function salonPage(model, form, salon, state, direction) {
   const open = state === 'aberta';
+  const catalogAssets = salon.catalog && salon.services.length > 8
+    ? `<link rel="stylesheet" href="./assets/catalogo-terracota.css">
+  <script type="module" src="./demo/catalog.js"></script>
+  `
+    : '';
   return document({
     title: `${salon.name} · ${direction.label}`,
     theme: salon.slug,
     direction,
     body: fillModel(model, form, salon, open, direction),
     agenda: direction.slug === 'terracota' && salon.slug === 'completo',
-    scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
+    scripts: open ? `${catalogAssets}${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
       : '<script type="module" src="./demo/form.js"></script>',
   });
 }
@@ -441,7 +449,7 @@ function homeCard(salon, direction) {
     <div class="home-actions">
       <a class="home-action home-action--primary" href="./${page}-aberta.html" aria-label="Agenda aberta · ${name}">Agenda aberta</a>
       <a class="home-action home-action--outline" href="./${page}-fechada.html" aria-label="Agenda fechada · ${name}">Agenda fechada</a>
-    </div>
+    </div>${page === 'terracota-completo' ? '\n    <a class="home-action home-action--outline" href="./terracota-catalogo.html">Catálogo com 30 serviços</a>' : ''}
   </article>`;
 }
 
