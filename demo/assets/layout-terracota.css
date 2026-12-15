@@ -570,6 +570,7 @@
   --agenda-bottom: max(24px, env(safe-area-inset-bottom));
   --agenda-width: 500px;
   --agenda-height: 624px;
+  --agenda-rise: 36px;
   position: fixed;
   inset: auto var(--agenda-end) var(--agenda-bottom) auto;
   inline-size: min(var(--agenda-width), calc(100% - var(--agenda-end) - max(24px, env(safe-area-inset-left))));
@@ -597,12 +598,21 @@
   display: flex;
   translate: 0 0;
   transition: none;
-  animation: agenda-enter 240ms cubic-bezier(.22, .75, .28, 1);
 }
 
+.agenda-window[data-enhanced]:not(:popover-open) { pointer-events: none; }
+
 @keyframes agenda-enter {
-  from { translate: 0 var(--agenda-offscreen, calc(100% + var(--agenda-bottom) + 4px)); }
+  from { translate: 0 var(--agenda-rise); }
   to { translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open:not(.agenda-window--morph),
+  .agenda-window--morph:popover-open .agenda-window__body {
+    animation: agenda-enter 320ms cubic-bezier(.22, .75, .28, 1);
+    animation-timing-function: linear(0, .12 10%, .38 25%, .70 43%, .92 60%, 1.05 76%, .994 90%, 1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -628,6 +638,45 @@
 }
 
 .agenda-window[data-enhanced] > [data-agenda-fallback] { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root.agenda-morph { view-transition-name: none; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(agenda-cartao) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(.22, .75, .28, 1);
+  }
+  ::view-transition-image-pair(agenda-cartao) { isolation: isolate; }
+  ::view-transition-old(agenda-cartao) { animation: agenda-card-out 240ms linear both; }
+  ::view-transition-new(agenda-cartao) { animation: agenda-card-in 240ms linear both; }
+  .agenda-morph__card, .agenda-window__header:has(> .agenda-morph__surface) {
+    position: relative;
+    isolation: isolate;
+  }
+  .agenda-morph__source, .agenda-morph__target { view-transition-name: agenda-cartao; }
+  .agenda-morph__surface {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .agenda-morph__source {
+    background: var(--terracota-painel);
+    border: 1px solid var(--terracota-borda-painel);
+  }
+  .agenda-morph__target { border: 1px solid #D8C7B8; }
+}
+
+@keyframes agenda-card-out {
+  0%, 25% { opacity: 1; }
+  65%, 100% { opacity: 0; }
+}
+
+@keyframes agenda-card-in {
+  0%, 45% { opacity: 0; }
+  90%, 100% { opacity: 1; }
+}
 
 .agenda-window[data-enhanced] .agenda-window__header {
   display: flex;
@@ -709,9 +758,94 @@
   }
 }
 
+[data-direcao="terracota"][data-salao="completo"] .salon-hero__media { overflow: clip; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .terracota-hero-in .salon-hero__cover {
+    animation: terracota-cover-in 680ms cubic-bezier(.22, .75, .28, 1) both;
+  }
+  .terracota-hero-in h1 {
+    animation: terracota-name-in 440ms cubic-bezier(.22, .75, .28, 1) 40ms both;
+  }
+
+  [data-direcao="terracota"][data-salao="completo"] .salon-services .salon-service {
+    transform: var(--terracota-card-transform, none);
+    transition: transform 150ms cubic-bezier(.22, .75, .28, 1);
+  }
+  [data-direcao="terracota"][data-salao="completo"] .salon-service__arrow {
+    translate: var(--terracota-arrow-shift, 0) 0;
+    transition: translate 150ms cubic-bezier(.22, .75, .28, 1);
+  }
+  @media (hover: hover) {
+    [data-salao="completo"] .salon-service:not(.catalog-card-moving):hover {
+      --terracota-card-transform: translateY(-3px);
+      --terracota-arrow-shift: 5px;
+    }
+  }
+  [data-direcao="terracota"][data-salao="completo"] .salon-services .salon-service:not(.catalog-card-moving):active {
+    --terracota-card-transform: translateY(-2px) scale(.985);
+    --terracota-arrow-shift: 4px;
+    transition-duration: 80ms;
+  }
+  [data-direcao="terracota"][data-salao="completo"] .salon-service:active .salon-service__arrow {
+    transition-duration: 80ms;
+  }
+  [data-direcao="terracota"][data-salao="completo"] .salon-services .catalog-card-moving {
+    transform: none;
+    transition: none;
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 40%) {
+    .terracota-scroll-in {
+      animation: terracota-scroll-in auto cubic-bezier(.22, .75, .28, 1) both;
+      animation-timeline: view();
+      animation-range: entry var(--terracota-entry-start, 0%) entry var(--terracota-entry-end, 40%);
+    }
+    .salon-service.terracota-scroll-in {
+      --terracota-entry-distance: 18px;
+      --terracota-entry-end: 42%;
+    }
+    @media (600px <= width < 768px) {
+      .salon-service.terracota-scroll-in:nth-child(even of :not([hidden])) {
+        --terracota-entry-start: 8%;
+        --terracota-entry-end: 50%;
+      }
+    }
+    @media (min-width: 1024px) {
+      @container salon (min-width: 64rem) {
+        .salon-service.terracota-scroll-in:nth-child(3n+2 of :not([hidden])) {
+          --terracota-entry-start: 8%;
+          --terracota-entry-end: 50%;
+        }
+        .salon-service.terracota-scroll-in:nth-child(3n of :not([hidden])) {
+          --terracota-entry-start: 16%;
+          --terracota-entry-end: 58%;
+        }
+      }
+    }
+    .terracota-scroll-in:focus-within { animation: none; }
+  }
+}
+
+@keyframes terracota-cover-in {
+  from { scale: 1.04; }
+  to { scale: 1; }
+}
+
+@keyframes terracota-name-in {
+  from { translate: 0 16px; }
+  to { translate: 0 0; }
+}
+
+@keyframes terracota-scroll-in {
+  from { translate: 0 var(--terracota-entry-distance, 24px); opacity: .84; }
+  to { translate: 0 0; opacity: 1; }
+}
+
 @media (width < 600px) {
   [data-direcao="terracota"] .agenda-window[data-enhanced] {
     --agenda-bottom: max(8px, env(safe-area-inset-bottom));
+    --agenda-rise: 48px;
     inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
     inline-size: auto;
     block-size: min(700px, calc(100dvh - var(--agenda-bottom) - max(8px, env(safe-area-inset-top))));
@@ -723,74 +857,48 @@
   .agenda-window[data-enhanced] .agenda-window__body { padding: 12px 10px 14px; }
 }
 
-/* O conteúdo entra junto com a subida do popover. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open .agenda-window__header h2 {
-    animation: agenda-title-in 145ms cubic-bezier(.22, .75, .28, 1) both;
-  }
-
   [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open :is(
     .agenda-window__header p,
-    .agenda-window__actions > *,
+    .agenda-window__actions a,
     .salon-booking__intro,
     .salon-request__intro,
     [data-brave-booking],
-    .demo-form__group > legend,
-    .demo-form__group-fields > *,
+    .demo-form__group,
     .demo-form__consent,
     .demo-form > button,
     .demo-form > .salon-form-note
   ) {
-    animation: agenda-content-in var(--agenda-reveal-duration, 120ms)
+    animation: agenda-content-in var(--agenda-reveal-duration, 180ms)
       cubic-bezier(.22, .75, .28, 1) var(--agenda-reveal-delay, 0ms) both;
   }
 
-  .agenda-window__header p { --agenda-reveal-delay: 55ms; }
-  .agenda-window__actions > button { --agenda-reveal-delay: 35ms; }
-  .agenda-window__actions > a { --agenda-reveal-delay: 70ms; }
-
-  :is(.salon-booking__intro, .salon-request__intro) { --agenda-reveal-delay: 105ms; }
+  .agenda-window__actions a { --agenda-reveal-delay: 30ms; }
+  .agenda-window :is(.salon-booking__intro, .salon-request__intro) { --agenda-reveal-delay: 65ms; }
   .agenda-window [data-brave-booking] {
-    --agenda-reveal-delay: 165ms;
-    --agenda-reveal-duration: 175ms;
-    --agenda-reveal-distance: 8px;
+    --agenda-reveal-delay: 115ms;
+    --agenda-reveal-duration: 200ms;
+    --agenda-reveal-distance: 18px;
   }
+  .agenda-window .demo-form__group--contact { --agenda-reveal-delay: 95ms; }
+  .agenda-window .demo-form__group--preference { --agenda-reveal-delay: 145ms; }
+  .agenda-window .demo-form__consent { --agenda-reveal-delay: 195ms; }
+  .agenda-window .demo-form > button { --agenda-reveal-delay: 220ms; }
+  .agenda-window .demo-form > .salon-form-note { --agenda-reveal-delay: 250ms; }
 
-  .agenda-window .demo-form__group--contact > legend { --agenda-reveal-delay: 145ms; }
-  .agenda-window .demo-form__field:has(> input[name="name"]) { --agenda-reveal-delay: 175ms; }
-  .agenda-window .demo-form__field:has(> input[name="phone"]) { --agenda-reveal-delay: 205ms; }
-  .agenda-window .demo-form__group--preference > legend { --agenda-reveal-delay: 225ms; }
-  .agenda-window .demo-form__group-fields > .demo-form__field--wide { --agenda-reveal-delay: 245ms; }
-  .agenda-window .demo-form__field:has(> input[name="day"]) { --agenda-reveal-delay: 275ms; }
-  .agenda-window .demo-form__field:has(> input[name="period"]) { --agenda-reveal-delay: 305ms; }
-  .agenda-window .demo-form__consent { --agenda-reveal-delay: 325ms; }
-  .agenda-window .demo-form > button { --agenda-reveal-delay: 335ms; }
-  .agenda-window .demo-form > .salon-form-note {
-    --agenda-reveal-delay: 350ms;
-    --agenda-reveal-duration: 110ms;
-  }
-
-  /* A navegação por teclado pode chegar antes do fim da entrada. */
   [data-direcao="terracota"] .agenda-window[data-enhanced]:popover-open :is(
-    .agenda-window__actions > *,
+    .agenda-window__actions a,
     [data-brave-booking],
-    .demo-form__group-fields > *,
+    .demo-form__group,
     .demo-form__consent,
-    .demo-form > button,
-    .demo-form > .salon-form-note
-  ):focus-within {
-    opacity: 1 !important;
-    translate: none !important;
+    .demo-form > button
+  ):is(:focus-within, :active) {
+    animation: none;
   }
-}
-
-@keyframes agenda-title-in {
-  from { translate: 0 5px; }
-  to { translate: 0 0; }
 }
 
 @keyframes agenda-content-in {
-  from { opacity: 0; translate: 0 var(--agenda-reveal-distance, 6px); }
+  from { opacity: .85; translate: 0 var(--agenda-reveal-distance, 14px); }
   to { opacity: 1; translate: 0 0; }
 }
 

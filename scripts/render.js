@@ -383,6 +383,8 @@ function document({ title, theme = 'minimo', direction, body, scripts = '', styl
 
 export function salonPage(model, form, salon, state, direction) {
   const open = state === 'aberta';
+  const agenda = direction.slug === 'terracota' && salon.slug === 'completo';
+  const motion = agenda ? '\n  <script type="module" src="./demo/motion.js"></script>' : '';
   const catalogAssets = salon.catalog && salon.services.length > 8
     ? `<link rel="stylesheet" href="./assets/catalogo-terracota.css">
   <script type="module" src="./demo/catalog.js"></script>
@@ -393,9 +395,9 @@ export function salonPage(model, form, salon, state, direction) {
     theme: salon.slug,
     direction,
     body: fillModel(model, form, salon, open, direction),
-    agenda: direction.slug === 'terracota' && salon.slug === 'completo',
-    scripts: open ? `${catalogAssets}${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
-      : '<script type="module" src="./demo/form.js"></script>',
+    agenda,
+    scripts: open ? `${catalogAssets}${bundle}\n  <script type="module" src="./demo/booking.js"></script>${motion}`
+      : `<script type="module" src="./demo/form.js"></script>${motion}`,
   });
 }
 

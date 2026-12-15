@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { cdnScript, decodePagePhotos, pages, ready, withBrowser } from './browser.js';
+import { verifyMotion } from './motion.js';
 
 const variants = ['index', ...pages];
 const removedBanner = 'Página de demonstração do Floreo. O salão e os dados são fictícios, e nenhum pedido é enviado.';
@@ -406,4 +407,5 @@ await withBrowser(async (browser, baseURL) => {
   assert.equal(requests, completed, 'Cada requisição deve ter um resultado');
   assert.deepEqual(failures, [], 'Todas as páginas devem passar na prova de rede');
   record(`PASS ${variants.length} páginas | ${completed} requisições respondidas | 0 destinos inesperados | 0 violações de CSP`);
+  await verifyMotion(browser, baseURL, 'chromium');
 });

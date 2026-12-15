@@ -1,13 +1,20 @@
 export function setupAgenda(panel, accepts, onFragment = () => {}) {
   if (typeof panel?.showPopover !== 'function') return;
 
-  const title = panel.querySelector('.agenda-window__header h2');
+  const header = panel.querySelector('.agenda-window__header');
+  const title = header.querySelector('h2');
   const details = title.nextElementSibling;
   const list = document.querySelector('#tpl-booking');
   const body = panel.querySelector('.agenda-window__body');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const isVisible = (card) => {
+    const { top, bottom, left, right } = card.getBoundingClientRect();
+    return bottom > 0 && top < innerHeight && right > 0 && left < innerWidth;
+  };
   let trigger;
   let selectedCard;
   let returnToList = false;
+  let transition;
 
   panel.dataset.enhanced = '';
   panel.setAttribute('role', 'dialog');
@@ -24,13 +31,72 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
       panel.hidePopover();
     } else if (accepts(link.hash)) {
       event.preventDefault();
-      trigger = link;
-      if (link.hash === location.hash) return;
-      // Keep a real fragment history entry without the browser scrolling to the fallback target.
-      const oldURL = location.href;
-      history.pushState(null, '', link.hash);
-      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
+      if (link.hash === location.hash) {
+        trigger = link;
+        return;
+      }
+      const card = link.closest('.salon-service');
+      if (!transition && card && motion.matches && isVisible(card) &&
+          typeof document.startViewTransition === 'function' && !panel.matches(':popover-open')) {
+        morphCard(link, card);
+      } else {
+        transition?.skipTransition();
+        notifyFragment(setFragment(link));
+      }
     }
+  });
+
+  function setFragment(link) {
+    trigger = link;
+    // Keep a real fragment history entry without the browser scrolling to the fallback target.
+    const oldURL = location.href;
+    history.pushState(null, '', link.hash);
+    return oldURL;
+  }
+
+  function notifyFragment(oldURL) {
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
+  }
+
+  function morphCard(link, card) {
+    const root = document.documentElement;
+    const source = document.createElement('span');
+    const target = document.createElement('span');
+    source.className = 'agenda-morph__surface agenda-morph__source';
+    target.className = 'agenda-morph__surface agenda-morph__target';
+    source.setAttribute('aria-hidden', 'true');
+    target.setAttribute('aria-hidden', 'true');
+    root.classList.add('agenda-morph');
+    card.classList.add('agenda-morph__card');
+    card.prepend(source);
+    const oldURL = setFragment(link);
+    const destination = location.href;
+    const current = document.startViewTransition(() => {
+      source.remove();
+      card.classList.remove('agenda-morph__card');
+      // Another navigation may have arrived while the browser captured the card.
+      if (location.href !== destination || trigger !== link) return;
+      panel.classList.add('agenda-window--morph');
+      header.prepend(target);
+      notifyFragment(oldURL);
+    });
+    transition = current;
+    const cleanup = () => {
+      source.remove();
+      card.classList.remove('agenda-morph__card');
+      target.remove();
+      root.classList.remove('agenda-morph');
+      transition = undefined;
+    };
+    current.ready.catch(() => panel.classList.remove('agenda-window--morph'));
+    current.finished.then(cleanup, cleanup);
+  }
+
+  motion.addEventListener('change', () => {
+    if (!motion.matches) transition?.skipTransition();
+  });
+  panel.addEventListener('beforetoggle', (event) => {
+    if (event.newState === 'closed') transition?.skipTransition();
   });
 
   document.addEventListener('keydown', (event) => {
@@ -43,6 +109,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
 
   panel.addEventListener('toggle', (event) => {
     if (event.newState !== 'closed') return;
+    panel.classList.remove('agenda-window--morph');
     if (returnToList || accepts(location.hash)) {
       const fragment = returnToList ? '#tpl-booking' : '';
       history.replaceState(history.state, '', location.pathname + location.search + fragment);
