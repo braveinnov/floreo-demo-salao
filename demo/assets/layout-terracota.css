@@ -600,6 +600,8 @@
   transition: none;
 }
 
+.agenda-window[data-enhanced]:not(:popover-open) { pointer-events: none; }
+
 @keyframes agenda-enter {
   from { translate: 0 var(--agenda-rise); }
   to { translate: 0 0; }

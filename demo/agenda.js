@@ -41,22 +41,25 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
         morphCard(link, card);
       } else {
         transition?.skipTransition();
-        navigate(link);
+        notifyFragment(setFragment(link));
       }
     }
   });
 
-  function navigate(link) {
+  function setFragment(link) {
     trigger = link;
     // Keep a real fragment history entry without the browser scrolling to the fallback target.
     const oldURL = location.href;
     history.pushState(null, '', link.hash);
+    return oldURL;
+  }
+
+  function notifyFragment(oldURL) {
     window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
   }
 
   function morphCard(link, card) {
     const root = document.documentElement;
-    const from = location.href;
     const source = document.createElement('span');
     const target = document.createElement('span');
     source.className = 'agenda-morph__surface agenda-morph__source';
@@ -66,14 +69,16 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
     root.classList.add('agenda-morph');
     card.classList.add('agenda-morph__card');
     card.prepend(source);
+    const oldURL = setFragment(link);
+    const destination = location.href;
     const current = document.startViewTransition(() => {
       source.remove();
       card.classList.remove('agenda-morph__card');
       // Another navigation may have arrived while the browser captured the card.
-      if (location.href !== from) return;
+      if (location.href !== destination || trigger !== link) return;
       panel.classList.add('agenda-window--morph');
       header.prepend(target);
-      navigate(link);
+      notifyFragment(oldURL);
     });
     transition = current;
     const cleanup = () => {
@@ -83,7 +88,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
       root.classList.remove('agenda-morph');
       transition = undefined;
     };
-    current.ready.catch(() => {});
+    current.ready.catch(() => panel.classList.remove('agenda-window--morph'));
     current.finished.then(cleanup, cleanup);
   }
 
