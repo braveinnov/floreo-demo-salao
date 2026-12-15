@@ -661,10 +661,8 @@
     border-radius: inherit;
     pointer-events: none;
   }
-  .agenda-morph__source {
-    background: var(--terracota-painel);
-    border: 1px solid var(--terracota-borda-painel);
-  }
+  .agenda-morph__source { border: 1px solid var(--terracota-borda-painel); }
+  .agenda-morph__source--filled { background: var(--terracota-painel); }
   .agenda-morph__target { border: 1px solid #D8C7B8; }
 }
 

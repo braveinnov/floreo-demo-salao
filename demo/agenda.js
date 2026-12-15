@@ -138,6 +138,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
     const source = decoration('span', 'agenda-morph__surface agenda-morph__source');
     const target = decoration('span', 'agenda-morph__surface agenda-morph__target');
     const opening = !panel.matches(':popover-open');
+    if (opening) source.classList.add('agenda-morph__source--filled');
     root.classList.add('agenda-morph');
     card.classList.add('agenda-morph__card');
     card.prepend(source);

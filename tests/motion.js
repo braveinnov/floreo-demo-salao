@@ -39,6 +39,7 @@ async function instrument(page, disableFeatures) {
         const state = {
           ready: false, finished: false,
           alreadyOpen: document.querySelector('#tpl-agenda').matches(':popover-open'),
+          sourceBackground: getComputedStyle(document.querySelector('.agenda-morph__source')).backgroundColor,
         };
         trace.transitions.push(state);
         const transition = start.call(this, update);
@@ -91,7 +92,7 @@ async function assertReturnedFocus(page, id = 1) {
 }
 
 async function clickHeaderDuringMorph(page, selector, id = 1) {
-  const { before, durations, x, y, target, sampledAt } = await page.evaluate(async (selector) => {
+  const { before, durations, x, y, target, sampledAt, alreadyOpen, sourceBackground } = await page.evaluate(async (selector) => {
     const { transitions, clicks } = window.motionTrace;
     const transition = transitions.at(-1);
     const deadline = performance.now() + 1000;
@@ -108,11 +109,14 @@ async function clickHeaderDuringMorph(page, selector, id = 1) {
       before: clicks.length, durations: transition.durations, target: control.localName,
       x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
       sampledAt: performance.now() - transition.startedAt,
+      alreadyOpen: transition.alreadyOpen, sourceBackground: transition.sourceBackground,
     };
   }, selector);
   await page.mouse.click(x, y);
   assert(durations.length > 0 && durations.every((duration) => duration > 0 && duration <= 450),
     `A duração real do morph deve ficar de 1 a 450 ms, recebeu ${durations}`);
+  assert.equal(sourceBackground === 'rgba(0, 0, 0, 0)', alreadyOpen,
+    'A troca leva só o contorno para preservar a legibilidade das ações');
   const clicks = await page.evaluate((start) => window.motionTrace.clicks.slice(start), before);
   assert.deepEqual(clicks.map(({ target, trusted, during }) => ({ target, trusted, during })), [
     { target, trusted: true, during: true },
