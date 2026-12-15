@@ -351,8 +351,8 @@ await withBrowser(async (browser, baseURL) => {
             assert.equal(new URL(page.url()).hash, target);
             assert.equal(await page.locator(target).textContent(), selectedName);
             await switchService.click();
-            assert.equal(new URL(page.url()).hash, '#tpl-booking');
-            assert.equal(await calendar.isHidden(), true);
+            await page.waitForURL((url) => url.hash === '#tpl-booking');
+            await calendar.waitFor({ state: 'hidden' });
             await action.click();
           }
           await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
@@ -374,6 +374,9 @@ await withBrowser(async (browser, baseURL) => {
             sections.slice(0, 2).map((section) => section.id));
           assert.deepEqual(panels, ['tpl-request', 'tpl-booking']);
           assert.equal(await page.locator('.salon-service a').count(), 0);
+          await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
+          assert.equal(new URL(page.url()).hash, '#tpl-request');
+          await page.locator('#demo-form').waitFor({ state: 'visible' });
           if (direction === 'terracota') {
             const form = page.locator('#demo-form');
             const groups = form.getByRole('group');
@@ -388,8 +391,6 @@ await withBrowser(async (browser, baseURL) => {
             assert.equal(await privacy.getAttribute('target'), null);
             record('PEDIDO', variant, 'Seu contato / O que e quando / Privacidade → #tpl-privacy');
           }
-          await page.locator('#tpl-booking > a[href="#tpl-request"]').click();
-          assert.equal(new URL(page.url()).hash, '#tpl-request');
           await exerciseForm(page);
         }
       }

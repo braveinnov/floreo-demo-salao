@@ -194,9 +194,43 @@ function groupTerracotaVisit(main) {
   tree.appendChild(layout, contact);
 }
 
+function wrapAgenda(node, open, salonName) {
+  const id = open ? 'tpl-agenda' : 'tpl-request';
+  const title = open ? '' : 'Peça seu horário';
+  const details = open ? '' : escape(salonName);
+  const closeLabel = open ? 'Fechar agendamento' : 'Fechar pedido';
+  const children = [...node.childNodes];
+  const fallbackHeader = children.find((child) => open
+    ? attr(child, 'class') === 'salon-booking__summary'
+    : child.tagName === 'h2');
+  setAttr(fallbackHeader, 'data-agenda-fallback', '');
+  setAttr(node, 'id', id);
+  setAttr(node, 'class', attr(node, 'class') + ' agenda-window');
+  setAttr(node, 'popover', 'manual');
+  appendMarkup(node, `<header class="agenda-window__header">
+    <div>
+      <h2 id="tpl-agenda-title" tabindex="-1">${title}</h2>
+      <p>${details}</p>
+    </div>
+    <div class="agenda-window__actions">
+      ${open ? '<a href="#tpl-booking" data-agenda-switch>Trocar serviço</a>' : ''}
+      <button type="button" popovertarget="${id}" popovertargetaction="hide" aria-label="${closeLabel}">
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+  </header><div class="agenda-window__body"></div>`);
+  const body = node.childNodes.at(-1);
+  for (const child of children) {
+    if (child === fallbackHeader) continue;
+    tree.detachNode(child);
+    tree.appendChild(body, child);
+  }
+}
+
 function fillModel(model, form, salon, open, direction) {
   const fragment = parseFragment(model);
   const terracota = direction.slug === 'terracota';
+  const agenda = terracota && salon.slug === 'completo';
   const services = salon.services.map((service, index) => ({
     ...service,
     long: service.durationMinutes > salon.appointmentMinutes,
@@ -304,7 +338,9 @@ function fillModel(model, form, salon, open, direction) {
       const note = node.childNodes.find((child) => attr(child, 'class') === 'salon-form-note');
       tree.detachNode(note);
       tree.appendChild(container.childNodes.find((child) => child.tagName === 'form'), note);
+      if (agenda) wrapAgenda(node, false, salon.name);
     }
+    if (agenda && attr(node, 'class') === 'salon-booking') wrapAgenda(node, true, salon.name);
   }
 
   fill(fragment);
@@ -318,7 +354,7 @@ function fillModel(model, form, salon, open, direction) {
   return serialize(fragment);
 }
 
-function document({ title, theme = 'minimo', direction, body, scripts = '', stylesheet = 'pagina.css' }) {
+function document({ title, theme = 'minimo', direction, body, scripts = '', stylesheet = 'pagina.css', agenda = false }) {
   const directionAttribute = direction ? ` data-direcao="${escape(direction.slug)}"` : '';
   const themeSheet = direction ? `tema-${escape(direction.slug)}.css` : 'tema-salao.css';
   const directionStylesheet = direction ? `<link rel="stylesheet" href="./assets/layout-${escape(direction.slug)}.css">` : '';
@@ -326,7 +362,7 @@ function document({ title, theme = 'minimo', direction, body, scripts = '', styl
 <html lang="pt-BR" data-salao="${escape(theme)}"${directionAttribute}>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1${agenda ? ', viewport-fit=cover' : ''}">
   <meta http-equiv="Content-Security-Policy" content="${csp}">
   <meta name="robots" content="noindex">
   <title>${escape(title)}</title>
@@ -349,6 +385,7 @@ export function salonPage(model, form, salon, state, direction) {
     theme: salon.slug,
     direction,
     body: fillModel(model, form, salon, open, direction),
+    agenda: direction.slug === 'terracota' && salon.slug === 'completo',
     scripts: open ? `${bundle}\n  <script type="module" src="./demo/booking.js"></script>`
       : '<script type="module" src="./demo/form.js"></script>',
   });

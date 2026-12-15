@@ -1,3 +1,5 @@
+import { setupAgenda } from './agenda.js';
+
 const form = document.querySelector('#demo-form');
 const status = form.querySelector('[role="status"]');
 const endpoint = form.action;
@@ -28,3 +30,5 @@ form.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+setupAgenda(form.closest('.agenda-window'), (fragment) => fragment === '#tpl-request');

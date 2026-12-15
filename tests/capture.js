@@ -19,6 +19,7 @@ if (!output) throw new Error('Informe um diretório para as capturas.');
 await mkdir(output, { recursive: true });
 
 const terracota = (variant) => variant.startsWith('terracota');
+const agendaWindow = (variant) => variant.startsWith('terracota-completo');
 const hasMobileBar = (variant, width) => width < (terracota(variant) ? 768 : 600);
 const escovaLink = (page, variant) => page.getByRole('link', {
   name: terracota(variant) ? 'Ver horários de Escova' : 'Ver horários — Escova',
@@ -196,7 +197,8 @@ await withBrowser(async (browser, baseURL) => {
       await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
       assert.equal(new URL(page.url()).hash, target);
       assert.equal(await page.locator(target).textContent(), 'Escova');
-      await assertAboveBar(page.getByRole('heading', { name: 'Agende seu horário', exact: true }));
+      const heading = page.getByRole('heading', { name: 'Agende seu horário', exact: true });
+      if (!terracota(direction)) await assertAboveBar(heading);
       await capture(page, `${direction}-viewport-agenda-390.png`);
 
       await page.goto(`${baseURL}${direction}-minimo-aberta.html`);
@@ -290,10 +292,13 @@ async function captureBooking(page, variant, width) {
   } else {
     assert(await calendar.isHidden());
     await action.click();
-    assert.equal(await page.locator('.salon-booking__choice:target').textContent(), 'Escova');
+    const chosen = agendaWindow(variant) ? '#tpl-agenda-title' : '.salon-booking__choice:target';
+    assert.equal(await page.locator(chosen).textContent(), 'Escova');
   }
   await calendar.locator('bui-radio').first().waitFor({ timeout: 15_000 });
-  await page.locator('.salon-booking__summary').evaluate((summary) => summary.scrollIntoView({ block: 'start' }));
+  if (!agendaWindow(variant)) {
+    await page.locator('.salon-booking__summary').evaluate((summary) => summary.scrollIntoView({ block: 'start' }));
+  }
   await verifyResponsive(page, width, variant, single ? 'agenda direta' : 'agenda revelada');
   await capture(page, `${variant}-agenda-${width}.png`);
 }
@@ -311,11 +316,11 @@ async function captureForm(page, variant, width) {
   await form.locator('input[type="checkbox"]').focus();
   await page.keyboard.press('Tab');
   assert(await submit.evaluate((button) => document.activeElement === button));
-  if (hasMobileBar(variant, width)) await assertAboveBar(submit);
+  if (hasMobileBar(variant, width) && !agendaWindow(variant)) await assertAboveBar(submit);
   await verifyResponsive(page, width, variant, 'formulário, envio focado');
   const heading = page.getByRole('heading', { name: 'Peça seu horário' });
   await heading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-  if (hasMobileBar(variant, width)) await assertAboveBar(submit);
+  if (hasMobileBar(variant, width) && !agendaWindow(variant)) await assertAboveBar(submit);
   await capture(page, `${variant}-formulario-${width}.png`);
 }
 
@@ -359,13 +364,15 @@ async function verifyKeyboard(page, baseURL, direction) {
   });
   assert.deepEqual(focus, ['solid', '2px', '3px']);
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('.salon-booking__choice:target').count(), 1);
-  assert(await page.locator('#tpl-calendar').isVisible());
+  if (terracota(direction)) await page.locator('#tpl-agenda-title:focus').waitFor();
+  else assert.equal(await page.locator('.salon-booking__choice:target').count(), 1);
+  await page.locator('#tpl-calendar').waitFor({ state: 'visible' });
 
   await page.goto(`${baseURL}${direction}-completo-aberta.html`);
   const card = page.locator('.salon-service').filter({ has: page.getByRole('heading', { name: 'Escova', exact: true }) });
   await card.click();
-  assert.equal(await page.locator('.salon-booking__choice:target').textContent(), 'Escova');
+  const chosen = terracota(direction) ? '#tpl-agenda-title' : '.salon-booking__choice:target';
+  assert.equal(await page.locator(chosen).textContent(), 'Escova');
   console.log(`PASS teclado e ponteiro ${direction} • Space/Enter abre e fecha Menu • âncora foca Serviços • cartão com anel e acionável pelo centro`);
 }
 
@@ -381,11 +388,16 @@ async function verifyMotion(page, baseURL, direction) {
     const menu = await style(page.locator('.salon-topbar__menu nav'));
     await page.locator('summary').click();
     await escovaLink(page, direction).click();
-    const calendar = await style(page.locator('.salon-booking'));
+    const calendarPanel = page.locator('.salon-booking');
+    await calendarPanel.waitFor({ state: 'visible' });
+    const calendar = await style(calendarPanel);
     const scrollBehavior = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
 
     await page.goto(`${baseURL}${direction}-completo-fechada.html`);
     await page.locator('.salon-mobile-bar a[href="#tpl-request"]').click();
+    const request = page.locator('#tpl-request');
+    await request.waitFor({ state: 'visible' });
+    if (terracota(direction)) assert.equal((await style(request)).animationDuration, mode === 'reduce' ? '0s' : '0.24s');
     const form = await style(page.locator('.demo-form'));
     if (mode === 'reduce') {
       for (const result of [menu, calendar, form]) {
@@ -394,8 +406,8 @@ async function verifyMotion(page, baseURL, direction) {
       assert.equal(scrollBehavior, 'auto');
     } else {
       assert.equal(menu.animationDuration, '0.15s');
-      assert.equal(calendar.animationDuration, '0.22s');
-      assert.equal(form.animationDuration, '0.22s');
+      assert.equal(calendar.animationDuration, terracota(direction) ? '0.24s' : '0.22s');
+      assert.equal(form.animationDuration, terracota(direction) ? '0s' : '0.22s');
       assert.equal(scrollBehavior, 'smooth');
     }
     console.log(`PASS movimento ${direction} • ${mode} • menu ${menu.animationDuration} • agenda ${calendar.animationDuration} • formulário ${form.animationDuration} • rolagem ${scrollBehavior}`);
@@ -449,6 +461,8 @@ async function captureTerracota(browser, baseURL) {
         assert.equal(await visit.locator('dl').evaluate(element => element.scrollWidth <= element.clientWidth + 1), true);
         if (variant.endsWith('-fechada')) {
           const form = page.locator('#demo-form');
+          if (agendaWindow(variant)) await page.locator('.salon-service-request').click();
+          await form.waitFor({ state: 'visible' });
           const layout = await form.evaluate((element) => {
             const day = element.querySelector('[name="day"]').getBoundingClientRect();
             const period = element.querySelector('[name="period"]').getBoundingClientRect();

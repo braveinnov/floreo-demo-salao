@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 export const directions = ['terracota', 'pessego'];
@@ -61,7 +62,9 @@ export async function ready(page, variant) {
       await page.locator('brave-booking bui-radio').first().waitFor({ timeout: 15_000 });
     }
   } else {
-    await page.locator('#demo-form input[name="name"]').waitFor();
+    await page.locator('#demo-form input[name="name"]').waitFor({
+      state: variant === 'terracota-completo-fechada' ? 'attached' : 'visible',
+    });
   }
   await page.evaluate(() => document.fonts.ready);
 }
@@ -72,4 +75,9 @@ export async function decodePagePhotos(page) {
     await photo.evaluate((image) => image.decode());
   }
   await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { verifyAgenda } = await import('./agenda.js');
+  await verifyAgenda(withBrowser, process.argv[2], process.argv[3]);
 }

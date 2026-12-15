@@ -1,3 +1,4 @@
+import { setupAgenda } from './agenda.js';
 import { apiBaseUrl, createMockBookingTransport } from './mock.js';
 
 const mount = document.querySelector('[data-brave-booking]');
@@ -10,7 +11,6 @@ await Promise.all([customElements.whenDefined('brave-booking'), document.fonts.r
 
 function showService() {
   const service = defaultService ?? location.hash.slice(1);
-  // Other fragments hide the calendar without discarding the current request.
   if (service === activeService || !Object.hasOwn(serviceMinutes, service)) return;
 
   activeService = service;
@@ -44,5 +44,9 @@ function showService() {
   mount.replaceChildren(widget);
 }
 
-window.addEventListener('hashchange', showService);
-showService();
+const enhanced = setupAgenda(mount.closest('.agenda-window'),
+  (fragment) => Object.hasOwn(serviceMinutes, fragment.slice(1)), showService);
+if (!enhanced) {
+  window.addEventListener('hashchange', showService);
+  showService();
+}
