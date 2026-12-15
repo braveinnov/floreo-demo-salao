@@ -66,15 +66,19 @@
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
   grid-area: 1 / 1 / 4 / 2;
+  background: var(--salon-glass-hero-background, var(--salon-glass-solid));
   border: 1px solid var(--salon-glass-border);
   border-radius: var(--bui-radius-lg);
   pointer-events: none;
   content: "";
 }
 
+[data-direcao="terracota"] body:has(.salon-hero__cover) :is(.salon-topbar__inner, .salon-mobile-bar) {
+  background: var(--salon-glass-background, var(--salon-glass-solid));
+}
+
 [data-direcao="terracota"] body:has(.salon-hero__cover) :is(.salon-topbar__inner, .salon-mobile-bar),
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
-  background: var(--salon-glass-background, var(--salon-glass-solid));
   color: var(--salon-glass-ink);
   box-shadow: var(--salon-glass-highlight);
   -webkit-backdrop-filter: var(--salon-glass-filter, none);
@@ -84,6 +88,7 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-direcao="terracota"] {
     --salon-glass-background: var(--salon-glass-tint);
+    --salon-glass-hero-background: var(--salon-glass-hero-tint);
     --salon-glass-filter: blur(min(var(--salon-glass-blur), 24px));
   }
 }
@@ -98,6 +103,7 @@
 @media (prefers-reduced-transparency: reduce) {
   [data-direcao="terracota"] {
     --salon-glass-background: var(--salon-glass-solid);
+    --salon-glass-hero-background: var(--salon-glass-solid);
     --salon-glass-filter: none;
   }
 }

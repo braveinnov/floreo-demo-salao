@@ -605,8 +605,11 @@ async function verifyHeroContrast(page, variant, width, engine = 'chromium', mod
       button: action.getClientRects().length ? [getComputedStyle(action).color, getComputedStyle(action).backgroundColor] : null,
     };
   });
-  const expected = mode === 'solid' ? ['rgb(255, 250, 242)', 'none'] : ['rgba(255, 250, 242, 0.68)', 'blur(18px)'];
-  for (const surface of surfaces) assert.deepEqual(surface, expected);
+  const solid = ['rgb(255, 250, 242)', 'none'];
+  const [panel, ...navigation] = surfaces;
+  assert.deepEqual(panel, mode === 'solid' ? solid : ['rgba(255, 250, 242, 0.58)', 'blur(18px)']);
+  const expectedNavigation = mode === 'solid' ? solid : ['rgba(255, 250, 242, 0.68)', 'blur(18px)'];
+  for (const surface of navigation) assert.deepEqual(surface, expectedNavigation);
   assert.deepEqual(ink, ['rgb(50, 35, 30)', 'rgb(50, 35, 30)']);
 
   const labels = hero.locator('h1, .salon-city, .salon-button--hero');
