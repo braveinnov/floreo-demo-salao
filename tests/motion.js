@@ -90,8 +90,8 @@ async function assertReturnedFocus(page, id = 1) {
   await page.waitForFunction((hash) => !location.hash && document.activeElement?.hash === hash, '#tpl-service-' + id);
 }
 
-async function clickHeaderDuringMorph(page, id = 1) {
-  const { before, durations, points, sampledAt } = await page.evaluate(async (selectors) => {
+async function clickHeaderDuringMorph(page, selector, id = 1) {
+  const { before, durations, x, y, target, sampledAt } = await page.evaluate(async (selector) => {
     const { transitions, clicks } = window.motionTrace;
     const transition = transitions.at(-1);
     const deadline = performance.now() + 1000;
@@ -102,24 +102,26 @@ async function clickHeaderDuringMorph(page, id = 1) {
     // Leave time for the browser to deliver the real pointer events near 200 ms.
     const remaining = 185 - (performance.now() - transition.startedAt);
     if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-    const points = selectors.map((selector) => {
-      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
-      return [x + width / 2, y + height / 2];
-    });
-    return { before: clicks.length, durations: transition.durations, points, sampledAt: performance.now() - transition.startedAt };
-  }, [title, close]);
-  // Read the coordinates immediately before dispatching the pointer clicks.
-  for (const [x, y] of points) await page.mouse.click(x, y);
+    const control = document.querySelector(selector);
+    const rect = control.getBoundingClientRect();
+    return {
+      before: clicks.length, durations: transition.durations, target: control.localName,
+      x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
+      sampledAt: performance.now() - transition.startedAt,
+    };
+  }, selector);
+  await page.mouse.click(x, y);
   assert(durations.length > 0 && durations.every((duration) => duration > 0 && duration <= 450),
     `A duração real do morph deve ficar de 1 a 450 ms, recebeu ${durations}`);
   const clicks = await page.evaluate((start) => window.motionTrace.clicks.slice(start), before);
   assert.deepEqual(clicks.map(({ target, trusted, during }) => ({ target, trusted, during })), [
-    { target: 'h2', trusted: true, during: true },
-    { target: 'button', trusted: true, during: true },
+    { target, trusted: true, during: true },
   ]);
   assert(clicks.every(({ elapsed }) => elapsed >= 175 && elapsed <= 325), JSON.stringify({ sampledAt, clicks }));
-  await assertReturnedFocus(page, id);
-  await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
+  if (selector === close) {
+    await assertReturnedFocus(page, id);
+    await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
+  }
 }
 
 async function tapService(page, id) {
@@ -155,6 +157,7 @@ async function checkSwitch(page, animated) {
   const mounted = await status.elementHandle();
   const before = await page.evaluate(() => window.motionTrace.transitions.length);
   await tapService(page, 2);
+  if (animated) await clickHeaderDuringMorph(page, title);
   if (!animated) {
     const immediate = await panel.evaluate((dialog) => ({
       title: dialog.querySelector('h2[id]').textContent,
@@ -169,7 +172,9 @@ async function checkSwitch(page, animated) {
   assert.equal(await status.textContent(), 'Serviço trocado para Escova');
   if (animated) {
     assert(await page.evaluate((count) => window.motionTrace.transitions[count].alreadyOpen, before));
-    await clickHeaderDuringMorph(page, 2);
+    // A second switch lets the real pointer click Fechar on its own morph.
+    await tapService(page, 1);
+    await clickHeaderDuringMorph(page, close);
     await openAgenda(page);
   } else {
     assert.equal(await page.evaluate(() => window.motionTrace.transitions.length), before);
@@ -277,7 +282,11 @@ async function checkPage(browser, url, { viewport, reducedMotion, disableFeature
     await openAgenda(page);
     const supportsMorph = await page.evaluate(() => typeof document.startViewTransition === 'function');
     if (supportsMorph && !reducedMotion) {
-      await clickHeaderDuringMorph(page);
+      await clickHeaderDuringMorph(page, title);
+      await page.keyboard.press('Escape');
+      await assertReturnedFocus(page);
+      await openAgenda(page);
+      await clickHeaderDuringMorph(page, close);
       // Reopening before the exit animation settles must still activate the service.
       await openAgenda(page);
     } else {
