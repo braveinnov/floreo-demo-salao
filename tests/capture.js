@@ -433,7 +433,10 @@ async function captureTerracota(browser, baseURL) {
           }),
         );
         assert(cards.length > 0);
-        for (const style of cards) assert.deepEqual(style, ['rgb(216, 199, 184)', '1px', 'rgb(255, 255, 255) 0px 1px 0px 0px inset']);
+        const expectedCard = cover
+          ? ['rgba(255, 250, 242, 0.7)', '1px', 'rgba(255, 255, 255, 0.5) 0px 1px 0px 0px inset']
+          : ['rgb(216, 199, 184)', '1px', 'rgb(255, 255, 255) 0px 1px 0px 0px inset'];
+        for (const style of cards) assert.deepEqual(style, expectedCard);
         assert.equal(await page.locator('.salon-service__details').evaluateAll(details =>
           details.every(item => item.scrollWidth <= item.clientWidth + 1)), true);
         if (captures.has(width)) await capture(page, `${variant}-capa-${width}.png`);
@@ -589,7 +592,7 @@ async function verifyHeroContrast(page, variant, width, engine = 'chromium', mod
     const services = content.querySelector('.salon-hero__services');
     const panel = getComputedStyle(content, '::before');
     const style = getComputedStyle(content);
-    const topbar = getComputedStyle(document.querySelector('.salon-topbar__inner'));
+    const topbar = getComputedStyle(document.querySelector('.salon-topbar__inner'), '::before');
     const bar = document.querySelector('.salon-mobile-bar');
     const barStyle = bar.getClientRects().length ? getComputedStyle(bar) : null;
     const { left } = content.getBoundingClientRect();
@@ -605,8 +608,11 @@ async function verifyHeroContrast(page, variant, width, engine = 'chromium', mod
       button: action.getClientRects().length ? [getComputedStyle(action).color, getComputedStyle(action).backgroundColor] : null,
     };
   });
-  const expected = mode === 'solid' ? ['rgb(255, 250, 242)', 'none'] : ['rgba(255, 250, 242, 0.68)', 'blur(18px)'];
-  for (const surface of surfaces) assert.deepEqual(surface, expected);
+  const solid = ['rgb(255, 250, 242)', 'none'];
+  const [panel, ...navigation] = surfaces;
+  assert.deepEqual(panel, mode === 'solid' ? solid : ['rgba(255, 250, 242, 0.58)', 'blur(18px)']);
+  const expectedNavigation = mode === 'solid' ? solid : ['rgba(255, 250, 242, 0.68)', 'blur(18px)'];
+  for (const surface of navigation) assert.deepEqual(surface, expectedNavigation);
   assert.deepEqual(ink, ['rgb(50, 35, 30)', 'rgb(50, 35, 30)']);
 
   const labels = hero.locator('h1, .salon-city, .salon-button--hero');

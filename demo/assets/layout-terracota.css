@@ -66,15 +66,19 @@
 
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
   grid-area: 1 / 1 / 4 / 2;
+  background: var(--salon-glass-hero-background, var(--salon-glass-solid));
   border: 1px solid var(--salon-glass-border);
   border-radius: var(--bui-radius-lg);
   pointer-events: none;
   content: "";
 }
 
+[data-direcao="terracota"] body:has(.salon-hero__cover) :is(.salon-topbar__inner, .salon-mobile-bar) {
+  background: var(--salon-glass-background, var(--salon-glass-solid));
+}
+
 [data-direcao="terracota"] body:has(.salon-hero__cover) :is(.salon-topbar__inner, .salon-mobile-bar),
 [data-direcao="terracota"] .salon-hero:has(.salon-hero__cover) .salon-hero__content::before {
-  background: var(--salon-glass-background, var(--salon-glass-solid));
   color: var(--salon-glass-ink);
   box-shadow: var(--salon-glass-highlight);
   -webkit-backdrop-filter: var(--salon-glass-filter, none);
@@ -84,6 +88,7 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-direcao="terracota"] {
     --salon-glass-background: var(--salon-glass-tint);
+    --salon-glass-hero-background: var(--salon-glass-hero-tint);
     --salon-glass-filter: blur(min(var(--salon-glass-blur), 24px));
   }
 }
@@ -98,6 +103,7 @@
 @media (prefers-reduced-transparency: reduce) {
   [data-direcao="terracota"] {
     --salon-glass-background: var(--salon-glass-solid);
+    --salon-glass-hero-background: var(--salon-glass-solid);
     --salon-glass-filter: none;
   }
 }
@@ -432,4 +438,123 @@
   [data-direcao="terracota"] .salon-request h2 { grid-area: title; margin: 0; }
   [data-direcao="terracota"] .salon-request__intro { grid-area: intro; }
   [data-direcao="terracota"] .salon-request [data-brave-form] { grid-area: form; }
+}
+
+/* Anexar ao fim de layout-terracota.css. Os tokens de vidro vêm de tema-terracota.css. */
+[data-direcao="terracota"] {
+  --terracota-painel: #FFFAF2;
+  --terracota-borda-painel: #D8C7B8;
+  --terracota-filete-painel: inset 0 1px 0 #FFF;
+  --terracota-filtro-painel: none;
+}
+
+[data-direcao="terracota"] :is(.salon-service, .salon-location, .salon-request .demo-form) {
+  background: var(--terracota-painel);
+  border-color: var(--terracota-borda-painel);
+  box-shadow: var(--terracota-filete-painel);
+  -webkit-backdrop-filter: var(--terracota-filtro-painel);
+  backdrop-filter: var(--terracota-filtro-painel);
+}
+
+[data-direcao="terracota"] .salon-location,
+[data-direcao="terracota"] .salon-request .demo-form {
+  border-radius: var(--bui-radius-3);
+}
+
+[data-direcao="terracota"] .demo-form__field :is(input, select),
+[data-direcao="terracota"] .salon-visit__contact .salon-button--outline {
+  background-color: #FFFAF2;
+  border-color: #624C43;
+  color: var(--salon-ink);
+}
+
+[data-direcao="terracota"] .demo-form__consent input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  background-color: #FFFAF2;
+  border: 1px solid #624C43;
+  border-radius: 4px;
+}
+
+[data-direcao="terracota"] .demo-form__consent input:checked {
+  background-color: var(--salon-accent);
+  border-color: var(--salon-accent);
+}
+
+[data-direcao="terracota"] .demo-form__consent input:checked::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border: solid #FFF;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+[data-direcao="terracota"] :is(.demo-form, .salon-location) :focus-visible {
+  outline: 2px solid var(--salon-ink);
+  outline-offset: 3px;
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__inner {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__inner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__inner::before,
+[data-direcao="terracota"] body:has(.salon-hero__cover) .salon-topbar__menu nav {
+  background: var(--salon-glass-background, var(--salon-glass-solid));
+  border: 1px solid var(--salon-glass-border);
+  box-shadow: var(--salon-glass-highlight);
+  -webkit-backdrop-filter: var(--salon-glass-filter, none);
+  backdrop-filter: var(--salon-glass-filter, none);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-direcao="terracota"]:has(.salon-hero__cover) {
+    --terracota-painel: var(--salon-glass-tint);
+    --terracota-borda-painel: var(--salon-glass-border);
+    --terracota-filete-painel: var(--salon-glass-highlight);
+    --terracota-filtro-painel: var(--salon-glass-filter);
+  }
+
+  [data-direcao="terracota"] body:has(.salon-hero__cover) {
+    isolation: isolate;
+  }
+
+  [data-direcao="terracota"] body:has(.salon-hero__cover)::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: -36px;
+    pointer-events: none;
+    background: linear-gradient(#FFFAF271, #FFFAF271),
+      url("./estudio-mare-mansa-capa.webp") 64% 50% / cover no-repeat;
+    filter: blur(28px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-direcao="terracota"]:has(.salon-hero__cover) {
+    --terracota-painel: #FFFAF2;
+    --terracota-borda-painel: #D8C7B8;
+    --terracota-filete-painel: inset 0 1px 0 #FFF;
+    --terracota-filtro-painel: none;
+  }
+
+  [data-direcao="terracota"] body:has(.salon-hero__cover)::before {
+    content: none;
+  }
 }
