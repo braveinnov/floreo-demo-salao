@@ -1,13 +1,16 @@
 export function setupAgenda(panel, accepts, onFragment = () => {}) {
   if (typeof panel?.showPopover !== 'function') return;
 
-  const title = panel.querySelector('.agenda-window__header h2');
+  const header = panel.querySelector('.agenda-window__header');
+  const title = header.querySelector('h2');
   const details = title.nextElementSibling;
   const list = document.querySelector('#tpl-booking');
   const body = panel.querySelector('.agenda-window__body');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   let trigger;
   let selectedCard;
   let returnToList = false;
+  let transition;
 
   panel.dataset.enhanced = '';
   panel.setAttribute('role', 'dialog');
@@ -24,13 +27,57 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
       panel.hidePopover();
     } else if (accepts(link.hash)) {
       event.preventDefault();
-      trigger = link;
-      if (link.hash === location.hash) return;
-      // Keep a real fragment history entry without the browser scrolling to the fallback target.
-      const oldURL = location.href;
-      history.pushState(null, '', link.hash);
-      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
+      if (link.hash === location.hash) {
+        trigger = link;
+        return;
+      }
+      const card = link.closest('.salon-service');
+      if (!transition && card && motion.matches &&
+          typeof document.startViewTransition === 'function' && !panel.matches(':popover-open')) {
+        morphCard(link, card);
+      } else {
+        transition?.skipTransition();
+        navigate(link);
+      }
     }
+  });
+
+  function navigate(link) {
+    trigger = link;
+    // Keep a real fragment history entry without the browser scrolling to the fallback target.
+    const oldURL = location.href;
+    history.pushState(null, '', link.hash);
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }));
+  }
+
+  function morphCard(link, card) {
+    const root = document.documentElement;
+    const from = location.href;
+    root.classList.add('agenda-morph');
+    card.classList.add('agenda-morph__source');
+    const current = document.startViewTransition(() => {
+      card.classList.remove('agenda-morph__source');
+      // Another navigation may have arrived while the browser captured the card.
+      if (location.href !== from) return;
+      header.classList.add('agenda-morph__target');
+      navigate(link);
+    });
+    transition = current;
+    const cleanup = () => {
+      card.classList.remove('agenda-morph__source');
+      header.classList.remove('agenda-morph__target');
+      root.classList.remove('agenda-morph');
+      transition = undefined;
+    };
+    current.ready.catch(() => {});
+    current.finished.then(cleanup, cleanup);
+  }
+
+  motion.addEventListener('change', () => {
+    if (!motion.matches) transition?.skipTransition();
+  });
+  panel.addEventListener('beforetoggle', (event) => {
+    if (event.newState === 'closed') transition?.skipTransition();
   });
 
   document.addEventListener('keydown', (event) => {

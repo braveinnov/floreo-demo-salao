@@ -629,6 +629,13 @@
 
 .agenda-window[data-enhanced] > [data-agenda-fallback] { display: none; }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root.agenda-morph { view-transition-name: none; }
+  .agenda-morph__source,
+  .agenda-morph__target { view-transition-name: agenda-card; }
+  ::view-transition { pointer-events: none; }
+}
+
 .agenda-window[data-enhanced] .agenda-window__header {
   display: flex;
   flex: none;
