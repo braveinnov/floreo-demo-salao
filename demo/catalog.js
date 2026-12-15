@@ -58,6 +58,7 @@ pagination.append(count, more);
 const pageSize = 10;
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const cardAnimations = new Map();
+const easing = 'cubic-bezier(.22,.75,.28,1)';
 let limit = pageSize;
 let linkedCard;
 let closingCard;
@@ -67,42 +68,55 @@ const matching = () => {
 };
 
 function cancelCardAnimations() {
-  for (const animation of cardAnimations.values()) animation.cancel();
-  cardAnimations.clear();
+  for (const card of cardAnimations.keys()) stopCardAnimation(card);
+}
+
+function stopCardAnimation(card) {
+  cardAnimations.get(card)?.cancel();
+  cardAnimations.delete(card);
+  card.classList.remove('catalog-card-moving');
 }
 
 motion.addEventListener('change', () => {
   if (!motion.matches) cancelCardAnimations();
 });
 
-function animateCards(before, shown) {
-  const styles = getComputedStyle(list);
-  const duration = Number(styles.getPropertyValue('--catalog-move-ms'));
-  const enterDuration = Number(styles.getPropertyValue('--catalog-enter-ms'));
-  const stagger = Number(styles.getPropertyValue('--catalog-stagger-ms'));
-  const distance = styles.getPropertyValue('--catalog-enter-distance').trim();
-  const easing = styles.getPropertyValue('--catalog-motion-easing').trim();
-  if (!duration || !enterDuration || !distance || !easing) return;
+list.addEventListener('focusin', (event) => {
+  const card = event.target.closest('.salon-service');
+  if (event.target.matches(':focus-visible') && cardAnimations.has(card)) stopCardAnimation(card);
+});
+list.addEventListener('click', (event) => {
+  const card = event.target.closest('.salon-service');
+  if (cardAnimations.has(card)) stopCardAnimation(card);
+});
 
+function animateCards(before, shown) {
   // Read every new position before starting animations that can change those positions.
   const positions = shown.map(({ card }) => [card, card.getBoundingClientRect()]);
   let entering = 0;
   for (const [card, position] of positions) {
+    if (position.bottom <= 0 || position.top >= innerHeight || card.matches(':focus-within')) continue;
     const previous = before.get(card);
+    if (previous && (previous.bottom <= 0 || previous.top >= innerHeight)) continue;
     const x = previous ? previous.left - position.left : 0;
     const y = previous ? previous.top - position.top : 0;
     if (previous && Math.abs(x) < 1 && Math.abs(y) < 1) continue;
+    // Take over the reveal for participating cards so two effects never drive their position.
+    card.classList.remove('terracota-scroll-in');
+    card.classList.add('catalog-card-moving');
     const animation = previous
-      ? card.animate([{ translate: `${x}px ${y}px` }, { translate: 'none' }], { duration, easing })
-      : card.animate([{ opacity: 0, translate: `0 ${distance}` }, { opacity: 1, translate: 'none' }], {
-        duration: enterDuration, easing, delay: entering++ * stagger, fill: 'backwards',
+      ? card.animate([{ translate: `${x}px ${y}px` }, { translate: 'none' }], { duration: 190, easing })
+      : card.animate([{ opacity: .72, translate: '0 14px' }, { opacity: 1, translate: 'none' }], {
+        duration: 180, easing, delay: Math.min(88, entering++ * 22), fill: 'backwards',
       });
     cardAnimations.set(card, animation);
-    animation.onfinish = () => cardAnimations.delete(card);
+    animation.onfinish = () => {
+      if (cardAnimations.get(card) === animation) stopCardAnimation(card);
+    };
   }
 }
 
-function render(animate = false) {
+function render(animate = false, focusCard) {
   const before = animate && motion.matches && typeof list.animate === 'function'
     ? new Map(cards.filter(({ card }) => !card.hidden).map(({ card }) => [card, card.getBoundingClientRect()]))
     : null;
@@ -116,6 +130,10 @@ function render(animate = false) {
   count.textContent = `${shown.length} de ${found.length} serviços`;
   empty.hidden = visible.size > 0;
   pagination.hidden = shown.length >= found.length;
+  if (focusCard) {
+    focusCard.tabIndex = -1;
+    focusCard.focus();
+  }
   if (before) animateCards(before, shown);
   return found.length;
 }
@@ -145,13 +163,12 @@ clear.addEventListener('click', () => {
 more.addEventListener('click', () => {
   const before = limit;
   const found = matching();
+  const first = found[before]?.card;
+  if (!first) return;
   limit += pageSize;
-  render(true);
+  render(true, first);
   const added = Math.min(pageSize, found.length - before);
   status.textContent = added === 1 ? 'Mais 1 serviço exibido' : `Mais ${added} serviços exibidos`;
-  const first = found[before].card;
-  first.tabIndex = -1;
-  first.focus();
 });
 window.addEventListener('hashchange', revealFragment);
 

@@ -7,6 +7,10 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
   const list = document.querySelector('#tpl-booking');
   const body = panel.querySelector('.agenda-window__body');
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const isVisible = (card) => {
+    const { top, bottom, left, right } = card.getBoundingClientRect();
+    return bottom > 0 && top < innerHeight && right > 0 && left < innerWidth;
+  };
   let trigger;
   let selectedCard;
   let returnToList = false;
@@ -32,7 +36,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
         return;
       }
       const card = link.closest('.salon-service');
-      if (!transition && card && motion.matches &&
+      if (!transition && card && motion.matches && isVisible(card) &&
           typeof document.startViewTransition === 'function' && !panel.matches(':popover-open')) {
         morphCard(link, card);
       } else {
@@ -53,19 +57,29 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
   function morphCard(link, card) {
     const root = document.documentElement;
     const from = location.href;
+    const source = document.createElement('span');
+    const target = document.createElement('span');
+    source.className = 'agenda-morph__surface agenda-morph__source';
+    target.className = 'agenda-morph__surface agenda-morph__target';
+    source.setAttribute('aria-hidden', 'true');
+    target.setAttribute('aria-hidden', 'true');
     root.classList.add('agenda-morph');
-    card.classList.add('agenda-morph__source');
+    card.classList.add('agenda-morph__card');
+    card.prepend(source);
     const current = document.startViewTransition(() => {
-      card.classList.remove('agenda-morph__source');
+      source.remove();
+      card.classList.remove('agenda-morph__card');
       // Another navigation may have arrived while the browser captured the card.
       if (location.href !== from) return;
-      header.classList.add('agenda-morph__target');
+      panel.classList.add('agenda-window--morph');
+      header.prepend(target);
       navigate(link);
     });
     transition = current;
     const cleanup = () => {
-      card.classList.remove('agenda-morph__source');
-      header.classList.remove('agenda-morph__target');
+      source.remove();
+      card.classList.remove('agenda-morph__card');
+      target.remove();
       root.classList.remove('agenda-morph');
       transition = undefined;
     };
@@ -90,6 +104,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
 
   panel.addEventListener('toggle', (event) => {
     if (event.newState !== 'closed') return;
+    panel.classList.remove('agenda-window--morph');
     if (returnToList || accepts(location.hash)) {
       const fragment = returnToList ? '#tpl-booking' : '';
       history.replaceState(history.state, '', location.pathname + location.search + fragment);
