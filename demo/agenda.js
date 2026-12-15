@@ -71,7 +71,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
 
     const widget = booking.firstElementChild;
     const surface = decoration('span', 'agenda-window__booking-surface');
-    body.append(surface);
+    booking.append(surface);
     const fade = surface.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'both' });
     fade.onfinish = fade.oncancel = () => surface.remove();
     widgetMotion = widget.animate([

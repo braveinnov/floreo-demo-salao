@@ -13,7 +13,7 @@ const serviceLink = (id) => `a[href="#tpl-service-${id}"]`;
 
 async function instrument(page, disableFeatures) {
   await page.addInitScript((disable) => {
-    const trace = { transitions: [], clicks: [], cardAnimations: [], css: [] };
+    const trace = { transitions: [], clicks: [], cardAnimations: [], bookingFades: [], css: [] };
     window.motionTrace = trace;
     document.addEventListener('animationstart', (event) => {
       if (/^(agenda-|terracota-)/.test(event.animationName)) trace.css.push(event.animationName);
@@ -58,6 +58,14 @@ async function instrument(page, disableFeatures) {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       if (this.matches('.salon-service')) trace.cardAnimations.push(options.duration);
+      if (this.matches('.agenda-window__booking-surface')) {
+        const intro = this.closest('.agenda-window').querySelector('.salon-booking__intro');
+        trace.bookingFades.push({
+          withinWidget: this.offsetParent?.matches('[data-brave-booking]'),
+          clearOfIntro: this.getBoundingClientRect().top >= intro.getBoundingClientRect().bottom,
+          introOpacity: getComputedStyle(intro).opacity,
+        });
+      }
       return animate.call(this, frames, options);
     };
   }, disableFeatures);
@@ -160,6 +168,7 @@ async function checkSwitch(page, animated) {
   const status = panel.locator(':scope > [role="status"][aria-live="polite"][aria-atomic="true"]');
   const mounted = await status.elementHandle();
   const before = await page.evaluate(() => window.motionTrace.transitions.length);
+  const previousFades = await page.evaluate(() => window.motionTrace.bookingFades.length);
   await tapService(page, 2);
   if (animated) await clickHeaderDuringMorph(page, title);
   if (!animated) {
@@ -174,6 +183,8 @@ async function checkSwitch(page, animated) {
   }
   await page.waitForFunction(() => document.querySelector('#tpl-agenda-title').textContent === 'Escova');
   assert.equal(await status.textContent(), 'Serviço trocado para Escova');
+  const fades = await page.evaluate((index) => window.motionTrace.bookingFades.slice(index), previousFades);
+  assert.deepEqual(fades, animated ? [{ withinWidget: true, clearOfIntro: true, introOpacity: '1' }] : []);
   if (animated) {
     assert(await page.evaluate((count) => window.motionTrace.transitions[count].alreadyOpen, before));
     // A second switch lets the real pointer click Fechar on its own morph.

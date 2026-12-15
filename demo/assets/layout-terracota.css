@@ -712,7 +712,7 @@
   white-space: nowrap;
 }
 
-.agenda-window--switched .agenda-window__body { position: relative; }
+.agenda-window--switched [data-brave-booking] { position: relative; }
 
 .agenda-window__booking-surface {
   position: absolute;
