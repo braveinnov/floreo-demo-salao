@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 
@@ -157,7 +157,7 @@ export async function verifyAgenda(withBrowser, output, engineName) {
           const form = page.locator('#demo-form');
           const request = page.locator('main a[href="#tpl-request"]');
           const requestPanel = page.locator('#tpl-request');
-          await openWithKeyboard(page, request, requestPanel, requestPanel.locator('#tpl-agenda-title'));
+          await openWithKeyboard(page, request, requestPanel, requestPanel.locator('#tpl-request-title'));
           await settle(requestPanel);
           await checkGeometry(requestPanel, viewport);
           assert(await form.getByRole('textbox', { name: 'Nome' }).isVisible());
@@ -169,6 +169,39 @@ export async function verifyAgenda(withBrowser, output, engineName) {
         } finally {
           await page.close();
         }
+      }
+
+      const combined = await browser.newPage({ viewport: sizes[0], reducedMotion: 'reduce' });
+      try {
+        const closedPage = await readFile(new URL(`../site/${closedVariant}`, import.meta.url), 'utf8');
+        await combined.goto(baseURL + openVariant + '#tpl-booking');
+        await combined.locator('#tpl-agenda[data-enhanced]').waitFor({ state: 'attached' });
+        // The production variants have different URLs. Mount both real panels in
+        // this document to exercise their independent listeners together.
+        await combined.evaluate(async (markup) => {
+          const source = new DOMParser().parseFromString(markup, 'text/html');
+          document.querySelector('#tpl-booking').append(source.querySelector('.salon-service-request'));
+          document.querySelector('main').append(source.querySelector('#tpl-request'));
+          await import(new URL('./demo/form.js', document.baseURI).href);
+        }, closedPage);
+
+        const list = combined.locator('#tpl-booking');
+        const service = list.locator('a[href="#tpl-service-1"]');
+        const agenda = combined.locator('#tpl-agenda');
+        const requestLink = list.locator('.salon-service-request');
+        const request = combined.locator('#tpl-request');
+        for (const close of ['Escape', 'Fechar pedido']) {
+          await openWithKeyboard(combined, service, agenda, agenda.locator('#tpl-agenda-title'));
+          await agenda.getByRole('link', { name: 'Trocar serviço' }).click();
+          await assertClosed(agenda, list, combined, '#tpl-booking');
+          await openWithKeyboard(combined, requestLink, request, request.locator('#tpl-request-title'));
+          if (close === 'Escape') await combined.keyboard.press('Escape');
+          else await request.getByRole('button', { name: close }).click();
+          await assertClosed(request, requestLink, combined);
+        }
+        console.log(`PASS ${name}: Trocar serviço → Peça seu horário → Esc ou Fechar limpa o fragmento e devolve o foco ao pedido`);
+      } finally {
+        await combined.close();
       }
 
       const fallback = await browser.newPage({ reducedMotion: 'reduce' });

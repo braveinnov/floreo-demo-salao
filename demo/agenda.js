@@ -1,7 +1,7 @@
 export function setupAgenda(panel, accepts, onFragment = () => {}) {
   if (typeof panel?.showPopover !== 'function') return;
 
-  const title = panel.querySelector('#tpl-agenda-title');
+  const title = panel.querySelector('.agenda-window__header h2');
   const details = title.nextElementSibling;
   const list = document.querySelector('#tpl-booking');
   const body = panel.querySelector('.agenda-window__body');
@@ -18,6 +18,7 @@ export function setupAgenda(panel, accepts, onFragment = () => {}) {
     if (!link || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (link.hasAttribute('data-agenda-switch')) {
+      if (!panel.contains(link)) return;
       event.preventDefault();
       returnToList = true;
       panel.hidePopover();

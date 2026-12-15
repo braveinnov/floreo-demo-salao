@@ -209,7 +209,7 @@ function wrapAgenda(node, open, salonName) {
   setAttr(node, 'popover', 'manual');
   appendMarkup(node, `<header class="agenda-window__header">
     <div>
-      <h2 id="tpl-agenda-title" tabindex="-1">${title}</h2>
+      <h2 id="${id}-title" tabindex="-1">${title}</h2>
       <p>${details}</p>
     </div>
     <div class="agenda-window__actions">
