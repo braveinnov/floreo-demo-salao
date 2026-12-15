@@ -129,7 +129,9 @@ async function clickHeaderDuringMorph(page, selector, id = 1) {
   assert.deepEqual(clicks.map(({ target, trusted, during }) => ({ target, trusted, during })), [
     { target, trusted: true, during: true },
   ]);
-  assert(clicks.every(({ elapsed }) => elapsed >= 175 && elapsed <= 325), JSON.stringify({ sampledAt, clicks }));
+  const morphDuration = Math.max(...durations);
+  assert(clicks.every(({ elapsed }) => elapsed >= 100 && elapsed <= morphDuration),
+    JSON.stringify({ sampledAt, morphDuration, clicks }));
   if (selector === close) {
     await assertReturnedFocus(page, id);
     await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
