@@ -91,21 +91,24 @@ async function assertReturnedFocus(page, id = 1) {
 }
 
 async function clickHeaderDuringMorph(page, id = 1) {
-  const { before, durations, points } = await page.evaluate(async (selectors) => {
+  const { before, durations, points, sampledAt } = await page.evaluate(async (selectors) => {
     const { transitions, clicks } = window.motionTrace;
     const transition = transitions.at(-1);
     const deadline = performance.now() + 1000;
-    while (!transition?.ready || performance.now() - transition.startedAt < 195) {
-      if (performance.now() > deadline) throw new Error('O morph não chegou ao quadro do clique');
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+    while (!transition?.ready) {
+      if (performance.now() > deadline) throw new Error('O morph não ficou pronto para o clique');
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    // Leave time for the browser to deliver the real pointer events near 200 ms.
+    const remaining = 185 - (performance.now() - transition.startedAt);
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
     const points = selectors.map((selector) => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
       return [x + width / 2, y + height / 2];
     });
-    return { before: clicks.length, durations: transition.durations, points };
+    return { before: clicks.length, durations: transition.durations, points, sampledAt: performance.now() - transition.startedAt };
   }, [title, close]);
-  // Read the coordinates in the same frame that releases the pointer clicks.
+  // Read the coordinates immediately before dispatching the pointer clicks.
   for (const [x, y] of points) await page.mouse.click(x, y);
   assert(durations.length > 0 && durations.every((duration) => duration > 0 && duration <= 450),
     `A duração real do morph deve ficar de 1 a 450 ms, recebeu ${durations}`);
@@ -114,7 +117,7 @@ async function clickHeaderDuringMorph(page, id = 1) {
     { target: 'h2', trusted: true, during: true },
     { target: 'button', trusted: true, during: true },
   ]);
-  assert(clicks.every(({ elapsed }) => elapsed >= 175 && elapsed <= 325), JSON.stringify(clicks));
+  assert(clicks.every(({ elapsed }) => elapsed >= 175 && elapsed <= 325), JSON.stringify({ sampledAt, clicks }));
   await assertReturnedFocus(page, id);
   await page.waitForFunction(() => !document.querySelector('.agenda-morph__surface'));
 }
